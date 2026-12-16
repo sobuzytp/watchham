@@ -371,9 +371,9 @@ if ($result && $result->num_rows > 0) {
         </div>
         
         <!-- Text Content -->
-        <h2 class="title">Join Community</h2>
+        <h2 class="title">Join Node Community</h2>
         <p class="description">
-            Get 24/7 support, latest updates, and payment proofs directly in our official Telegram channel.
+            Get 24/7 node support, pool updates, and network announcements directly in our official Telegram channel.
         </p>
 
         <!-- Action Button -->
@@ -385,7 +385,7 @@ if ($result && $result->num_rows > 0) {
         <div class="info-list">
             <div class="info-item">
                 <div class="info-icon"><i class="fas fa-clock"></i></div>
-                <div class="info-text">Instant Response</div>
+                <div class="info-text">24/7 Node Support</div>
             </div>
             <div class="info-item">
                 <div class="info-icon"><i class="fas fa-shield-alt"></i></div>

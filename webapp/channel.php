@@ -7,20 +7,20 @@ require_once '../helpers.php';
 ini_set('display_errors',1);
 error_reporting(E_ALL);
 
-// --- POST রিকোয়েস্ট হ্যান্ডেলিং (Logic Unchanged) ---
+// --- POST Request Handling ---
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'verify_task') {
     ob_start();
     
     require_once '../config.php';
     $conn = require_once '../db.php';
 
-    // --- বট নোটিফিকেশন পাঠানোর ফাংশন ---
+    // --- Bot Notification Helper ---
     function sendTelegramNotification($chat_id, $message) {
         if (!defined('BOT_TOKEN') || empty(BOT_TOKEN)) return;
         $bot_token = BOT_TOKEN;
         $url = "https://api.telegram.org/bot{$bot_token}/sendMessage";
         $data = ['chat_id' => $chat_id, 'text' => $message, 'parse_mode' => 'HTML'];
-        $options = ['http' => ['method'  => 'POST', 'header'  => "Content-type: application/x-www-form-urlencoded\r\n", 'content' => http_build_query($data), 'ignore_errors' => true]];
+        $options = ['http' => ['method'  => 'POST', 'header'  => "Content-type: application/x-www-form-urlencoded\r\n", 'content' => http_build_query($data), 'timeout' => 3, 'ignore_errors' => true]];
         $context  = stream_context_create($options);
         @file_get_contents($url, false, $context);
     }
@@ -58,8 +58,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         if (!$task || empty($task['channel_id'])) { throw new Exception("Task not found or is misconfigured."); }
         
         $api_url = "https://api.telegram.org/bot".BOT_TOKEN."/getChatMember?chat_id={$task['channel_id']}&user_id={$chat_id}";
-        
-        $api_response = @file_get_contents($api_url);
+        $tg_ctx = stream_context_create(['http' => ['timeout' => 4, 'ignore_errors' => true]]);
+        $api_response = @file_get_contents($api_url, false, $tg_ctx);
         if ($api_response === FALSE) { throw new Exception("Could not connect to Telegram API."); }
 
         $member_data = json_decode($api_response, true);

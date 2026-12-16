@@ -13,17 +13,21 @@ $conn = require_once '../db.php';
 require_once '../helpers.php';
 if (!$conn) die("Database connection failed.");
 
-// ── AUTO TABLE CREATE (no SQL file needed) ──
-$conn->query("ALTER TABLE task_proofs MODIFY user_id VARCHAR(50) NOT NULL");
-$conn->query("CREATE TABLE IF NOT EXISTS `ad_click_logs` (
-  `id`         INT AUTO_INCREMENT PRIMARY KEY,
-  `chat_id`    BIGINT NOT NULL,
-  `milestone`  INT NOT NULL,
-  `click_url`  VARCHAR(1000) DEFAULT '',
-  `time_spent` INT DEFAULT 0,
-  `is_valid`   TINYINT DEFAULT 0,
-  `created_at` DATETIME DEFAULT current_timestamp()
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+// ── One-time Table Migration Guard ──
+$job1_mig_flag = sys_get_temp_dir() . '/watchham_job1_migrated_v1.flag';
+if (!is_file($job1_mig_flag)) {
+    @$conn->query("ALTER TABLE task_proofs MODIFY user_id VARCHAR(50) NOT NULL");
+    $conn->query("CREATE TABLE IF NOT EXISTS `ad_click_logs` (
+      `id`         INT AUTO_INCREMENT PRIMARY KEY,
+      `chat_id`    BIGINT NOT NULL,
+      `milestone`  INT NOT NULL,
+      `click_url`  VARCHAR(1000) DEFAULT '',
+      `time_spent` INT DEFAULT 0,
+      `is_valid`   TINYINT DEFAULT 0,
+      `created_at` DATETIME DEFAULT current_timestamp()
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+    @touch($job1_mig_flag);
+}
 
 function getFlagEmoji($code) {
     if (!$code) return '🌍';
@@ -92,25 +96,42 @@ $click_link = ($click_task && !empty($click_task['link_url'])) ? $click_task['li
 
 function checkPendingClick($conn, $uid, $ads_watched, $click_freq, $click_link) {
     if (!$click_link || $ads_watched <= 0) return ['locked' => false, 'milestone' => 0, 'url' => ''];
+    $stmt = $conn->prepare("SELECT id FROM ad_click_logs WHERE chat_id = ? AND milestone = ? AND is_valid = 1 LIMIT 1");
     for ($m = $click_freq; $m <= $ads_watched; $m += $click_freq) {
-        $chk = $conn->query("SELECT id FROM ad_click_logs WHERE chat_id='$uid' AND milestone=$m AND is_valid=1 LIMIT 1");
-        if ($chk->num_rows === 0) {
+        $stmt->bind_param("si", $uid, $m);
+        $stmt->execute();
+        if ($stmt->get_result()->num_rows === 0) {
+            $stmt->close();
             return ['locked' => true, 'milestone' => $m, 'url' => $click_link];
         }
     }
+    $stmt->close();
     return ['locked' => false, 'milestone' => 0, 'url' => ''];
 }
 
 function checkVpnAccess($vpn_status, $allowed_countries, $is_any_except_bd) {
     if ($vpn_status !== 'on') return ['allowed' => true, 'country' => ''];
-    $ip = $_SERVER['REMOTE_ADDR'];
-    if ($ip === '127.0.0.1' || $ip === '::1') return ['allowed' => true, 'country' => ''];
-    $ch = curl_init("http://ip-api.com/json/{$ip}?fields=countryCode,status");
-    curl_setopt($ch, CURLOPT_RETURNTRANSFER, 1);
-    curl_setopt($ch, CURLOPT_TIMEOUT, 3);
-    $geo = json_decode(curl_exec($ch), true);
-    curl_close($ch);
-    $u_country = strtoupper($geo['countryCode'] ?? '');
+    $ip = $_SERVER['REMOTE_ADDR'] ?? '';
+    if ($ip === '127.0.0.1' || $ip === '::1' || $ip === '') return ['allowed' => true, 'country' => ''];
+
+    // Cache GeoIP lookup in session for 15 minutes to prevent 3s delay on every click/load
+    $cache_key = 'geo_cache_' . md5($ip);
+    $u_country = '';
+    if (isset($_SESSION[$cache_key]) && (time() - ($_SESSION[$cache_key]['ts'] ?? 0)) < 900) {
+        $u_country = $_SESSION[$cache_key]['country'];
+    } else {
+        $ch = curl_init("http://ip-api.com/json/{$ip}?fields=countryCode,status");
+        curl_setopt($ch, CURLOPT_RETURNTRANSFER, 1);
+        curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 1);
+        curl_setopt($ch, CURLOPT_TIMEOUT, 2);
+        $geo = json_decode(curl_exec($ch), true);
+        curl_close($ch);
+        $u_country = strtoupper($geo['countryCode'] ?? '');
+        if ($u_country !== '') {
+            $_SESSION[$cache_key] = ['country' => $u_country, 'ts' => time()];
+        }
+    }
+
     if ($is_any_except_bd) {
         if (empty($u_country) || $u_country === 'BD') return ['allowed' => false, 'country' => $u_country];
         return ['allowed' => true, 'country' => $u_country];
@@ -121,6 +142,23 @@ function checkVpnAccess($vpn_status, $allowed_countries, $is_any_except_bd) {
     return ['allowed' => true, 'country' => $u_country];
 }
 
+function getAuthenticatedJobUserId($fallback_uid, $tg_init_data = '') {
+    $auth_header = $_SERVER['HTTP_AUTHORIZATION'] ?? ($_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? '');
+    if (empty($auth_header) && function_exists('apache_request_headers')) {
+        $hdrs = apache_request_headers();
+        $auth_header = $hdrs['Authorization'] ?? '';
+    }
+    if (preg_match('/Bearer\s+(.+)$/i', $auth_header, $m)) {
+        $jwt_uid = verifyJwtToken($m[1]);
+        if ($jwt_uid) return (string)$jwt_uid;
+    }
+    if (!empty($tg_init_data)) {
+        $init_uid = validateTelegramInitData($tg_init_data);
+        if ($init_uid) return (string)$init_uid;
+    }
+    return '';
+}
+
 // ═══════════════════════════════════════════
 //  POST HANDLER
 // ═══════════════════════════════════════════
@@ -129,10 +167,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // ── Proof Upload ──
     if (isset($_POST['action']) && $_POST['action'] === 'upload_proof') {
         header('Content-Type: application/json');
-        $uid      = $_POST['user_id'] ?? '';
+        $auth_uid = getAuthenticatedJobUserId($_POST['user_id'] ?? '', $_POST['tgInitData'] ?? '');
+        $uid = $auth_uid ?: preg_replace('/\D/', '', (string)($_POST['user_id'] ?? ''));
+        if (!$auth_uid) {
+            exit(json_encode(['success'=>false,'message'=>'Authentication required. Please reopen from Telegram.']));
+        }
         $milestone = (int)($_POST['milestone'] ?? 0);
         if (!isset($_FILES['proof_image']) || $_FILES['proof_image']['error'] !== UPLOAD_ERR_OK) {
             exit(json_encode(['success'=>false,'message'=>'Please select a valid image file.']));
+        }
+        $ext = strtolower(pathinfo($_FILES['proof_image']['name'], PATHINFO_EXTENSION));
+        if (!in_array($ext, ['jpg', 'jpeg', 'png', 'webp']) || $_FILES['proof_image']['size'] > 5 * 1024 * 1024) {
+            exit(json_encode(['success'=>false,'message'=>'Invalid file type or size (max 5MB JPG/PNG).']));
         }
         $file_tmp   = $_FILES['proof_image']['tmp_name'];
         $image_hash = md5_file($file_tmp);
@@ -140,12 +186,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $check_dup->bind_param("s", $image_hash);
         $check_dup->execute();
         if ($check_dup->get_result()->num_rows > 0) {
-            exit(json_encode(['success'=>false,'message'=>'❌ Screenshot already used!']));
+            exit(json_encode(['success'=>false,'message'=>'Snapshot already submitted!']));
         }
         $img_data = base64_encode(file_get_contents($file_tmp));
         $ch = curl_init();
         curl_setopt($ch, CURLOPT_URL, 'https://api.imgbb.com/1/upload?key=05f6d952db3c50d96e164d325d64157d');
         curl_setopt($ch, CURLOPT_RETURNTRANSFER, 1);
+        curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 3);
+        curl_setopt($ch, CURLOPT_TIMEOUT, 10);
         curl_setopt($ch, CURLOPT_POST, 1);
         curl_setopt($ch, CURLOPT_POSTFIELDS, ['image' => $img_data]);
         $response = json_decode(curl_exec($ch), true);
@@ -154,7 +202,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $img_url = $response['data']['url'];
             $stmt = $conn->prepare("INSERT INTO task_proofs (user_id, milestone, image_hash, file_path, status) VALUES (?, ?, ?, ?, 'pending')");
             $stmt->bind_param("siss", $uid, $milestone, $image_hash, $img_url);
-            if ($stmt->execute()) exit(json_encode(['success'=>true,'message'=>'Proof uploaded successfully!']));
+            if ($stmt->execute()) exit(json_encode(['success'=>true,'message'=>'Verification snapshot uploaded!']));
         }
         exit(json_encode(['success'=>false,'message'=>'Upload failed.']));
     }
@@ -165,40 +213,59 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if (isset($input['action']) && $input['action'] === 'save_click') {
         header('Content-Type: application/json');
-        $uid        = $conn->real_escape_string($input['user_id'] ?? '');
+        $auth_uid = getAuthenticatedJobUserId($input['user_id'] ?? '', $input['tgInitData'] ?? '');
+        if (!$auth_uid) {
+            exit(json_encode(['success'=>false,'message'=>'Authentication required.']));
+        }
+        $uid        = $auth_uid;
         $milestone  = (int)($input['milestone'] ?? 0);
         $time_spent = (int)($input['time_spent'] ?? 0);
-        $click_url  = $conn->real_escape_string(substr($input['click_url'] ?? '', 0, 1000));
+        $click_url  = substr((string)($input['click_url'] ?? ''), 0, 1000);
         $is_valid   = ($time_spent >= 30) ? 1 : 0;
 
         if (!$uid || $milestone <= 0) {
             exit(json_encode(['success'=>false,'message'=>'Invalid data']));
         }
 
-        $existing = $conn->query("SELECT id, is_valid FROM ad_click_logs WHERE chat_id='$uid' AND milestone=$milestone LIMIT 1");
+        $stmt_ex = $conn->prepare("SELECT id, is_valid FROM ad_click_logs WHERE chat_id = ? AND milestone = ? LIMIT 1");
+        $stmt_ex->bind_param("si", $uid, $milestone);
+        $stmt_ex->execute();
+        $existing = $stmt_ex->get_result();
         if ($existing->num_rows > 0) {
             $row = $existing->fetch_assoc();
-            // Only update if not already valid (keep best record)
+            $stmt_ex->close();
             if (!$row['is_valid']) {
-                $conn->query("UPDATE ad_click_logs SET time_spent=$time_spent, is_valid=$is_valid, click_url='$click_url' WHERE chat_id='$uid' AND milestone=$milestone");
+                $stmt_up_c = $conn->prepare("UPDATE ad_click_logs SET time_spent = ?, is_valid = ?, click_url = ? WHERE chat_id = ? AND milestone = ?");
+                $stmt_up_c->bind_param("iissi", $time_spent, $is_valid, $click_url, $uid, $milestone);
+                $stmt_up_c->execute();
+                $stmt_up_c->close();
             } else {
-                $is_valid = 1; // Already valid, keep it
+                $is_valid = 1;
             }
         } else {
-            $conn->query("INSERT INTO ad_click_logs (chat_id, milestone, click_url, time_spent, is_valid) VALUES ('$uid', $milestone, '$click_url', $time_spent, $is_valid)");
+            $stmt_ex->close();
+            $stmt_in_c = $conn->prepare("INSERT INTO ad_click_logs (chat_id, milestone, click_url, time_spent, is_valid) VALUES (?, ?, ?, ?, ?)");
+            $stmt_in_c->bind_param("sisii", $uid, $milestone, $click_url, $time_spent, $is_valid);
+            $stmt_in_c->execute();
+            $stmt_in_c->close();
         }
 
         exit(json_encode(['success'=>true,'is_valid'=>$is_valid,'time_spent'=>$time_spent]));
     }
 
-    // ── Claim Ad Reward ──
+    // ── Claim Block Reward ──
     header('Content-Type: application/json');
-    $uid = $input['user_id'] ?? 0;
+    $auth_uid = getAuthenticatedJobUserId($input['user_id'] ?? '', $input['tgInitData'] ?? '');
+    if (!$auth_uid) {
+        exit(json_encode(['success'=>false,'message'=>'Authentication failed. Please reopen from Telegram.']));
+    }
+    $uid = $auth_uid;
     $net = $input['network']  ?? '';
     if (!$uid) exit(json_encode(['success'=>false,'message'=>'Invalid User ID']));
 
     $vpn_check = checkVpnAccess($vpn_status, $allowed_countries, $is_any_except_bd);
-    if (!$vpn_check['allowed']) exit(json_encode(['success'=>false,'message'=>'VPN mismatch!']));
+    session_write_close();
+    if (!$vpn_check['allowed']) exit(json_encode(['success'=>false,'message'=>'Region / VPN mismatch!']));
 
     $stmt = $conn->prepare("SELECT * FROM users WHERE chat_id = ?");
     $stmt->bind_param("s", $uid);
@@ -206,12 +273,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $u = $stmt->get_result()->fetch_assoc();
     if (!$u) exit(json_encode(['success'=>false,'message'=>'User not found']));
 
-    // ── Check Click Requirement Lock ──
+    // ── Check Node Sync Calibration Lock ──
     $click_pending = checkPendingClick($conn, $uid, (int)$u['total_ads_watched'], $click_freq, $click_link);
     if ($click_pending['locked']) {
         exit(json_encode([
             'success'  => false,
-            'message'  => '🖱️ আগে Ad Click করো! Website-এ ৩০ সেকেন্ড থাকতে হবে।',
+            'message'  => 'Node Sync calibration required! Keep Node Explorer open for 30s.',
             'need_click'=> true,
             'click_milestone' => $click_pending['milestone'],
             'click_url'       => $click_pending['url']
@@ -224,10 +291,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $freq = (int)$task_cfg_api['frequency'];
         $expected_milestone = floor($u['total_ads_watched'] / $freq) * $freq;
         if ($expected_milestone > 0) {
-            $proof_check = $conn->query("SELECT status FROM task_proofs WHERE user_id='$uid' AND milestone=$expected_milestone ORDER BY id DESC LIMIT 1");
+            $stmt_pc = $conn->prepare("SELECT status FROM task_proofs WHERE user_id = ? AND milestone = ? ORDER BY id DESC LIMIT 1");
+            $stmt_pc->bind_param("si", $uid, $expected_milestone);
+            $stmt_pc->execute();
+            $proof_check = $stmt_pc->get_result();
             if ($proof_check->num_rows == 0 || $proof_check->fetch_assoc()['status'] === 'rejected') {
-                exit(json_encode(['success'=>false,'message'=>'Upload task screenshot first!']));
+                exit(json_encode(['success'=>false,'message'=>'Upload rig verification snapshot first!']));
             }
+            $stmt_pc->close();
         }
     }
 
@@ -276,17 +347,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $stmt_new->execute();
         $new_u = $stmt_new->get_result()->fetch_assoc();
 
-        // ── Check if click is now needed after this ad ──
+        // ── Check if Node Sync is now needed after this block ──
         $need_click_now   = false;
         $click_url_now    = '';
         $click_mile_now   = 0;
         if ($click_link && $new_watched % $click_freq === 0) {
-            $chk_new = $conn->query("SELECT id FROM ad_click_logs WHERE chat_id='$uid' AND milestone=$new_watched AND is_valid=1 LIMIT 1");
-            if ($chk_new->num_rows === 0) {
+            $stmt_cn = $conn->prepare("SELECT id FROM ad_click_logs WHERE chat_id = ? AND milestone = ? AND is_valid = 1 LIMIT 1");
+            $stmt_cn->bind_param("si", $uid, $new_watched);
+            $stmt_cn->execute();
+            if ($stmt_cn->get_result()->num_rows === 0) {
                 $need_click_now = true;
                 $click_url_now  = $click_link;
                 $click_mile_now = $new_watched;
             }
+            $stmt_cn->close();
         }
 
         echo json_encode([
@@ -324,6 +398,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 if (!$user_id) die("User ID missing");
 
 $vpn_check = checkVpnAccess($vpn_status, $allowed_countries, $is_any_except_bd);
+session_write_close();
 if (!$vpn_check['allowed']) {
     $display_countries = [];
     if ($is_any_except_bd) {
@@ -350,13 +425,19 @@ $today    = date('Y-m-d');
 $hour_now = date('Y-m-d H:00:00');
 
 if ($user['last_ad_date'] !== $today) {
-    $conn->query("UPDATE users SET today_monetag_ads=0,today_gigapub_ads=0,today_adexora_ads=0,today_onclckvd_ads=0,today_adsgram_ads=0,today_richads_ads=0,last_ad_date='$today' WHERE chat_id='$user_id'");
+    $stmt_rst_d = $conn->prepare("UPDATE users SET today_monetag_ads=0,today_gigapub_ads=0,today_adexora_ads=0,today_onclckvd_ads=0,today_adsgram_ads=0,today_richads_ads=0,last_ad_date=? WHERE chat_id=?");
+    $stmt_rst_d->bind_param("si", $today, $user_id);
+    $stmt_rst_d->execute();
+    $stmt_rst_d->close();
     $user['today_monetag_ads']=$user['today_gigapub_ads']=$user['today_adexora_ads']=0;
     $user['today_onclckvd_ads']=$user['today_adsgram_ads']=$user['today_richads_ads']=0;
     $user['last_ad_date']=$today;
 }
 if ($user['last_ad_hour_date'] !== $hour_now) {
-    $conn->query("UPDATE users SET today_monetag_hourly=0,today_gigapub_hourly=0,today_adexora_hourly=0,today_onclckvd_hourly=0,today_adsgram_hourly=0,today_richads_hourly=0,last_ad_hour_date='$hour_now' WHERE chat_id='$user_id'");
+    $stmt_rst_h = $conn->prepare("UPDATE users SET today_monetag_hourly=0,today_gigapub_hourly=0,today_adexora_hourly=0,today_onclckvd_hourly=0,today_adsgram_hourly=0,today_richads_hourly=0,last_ad_hour_date=? WHERE chat_id=?");
+    $stmt_rst_h->bind_param("si", $hour_now, $user_id);
+    $stmt_rst_h->execute();
+    $stmt_rst_h->close();
     $user['today_monetag_hourly']=$user['today_gigapub_hourly']=$user['today_adexora_hourly']=0;
     $user['today_onclckvd_hourly']=$user['today_adsgram_hourly']=$user['today_richads_hourly']=0;
     $user['last_ad_hour_date']=$hour_now;
@@ -377,13 +458,17 @@ if ($task_cfg && $task_cfg['status'] === 'on' && $user['total_ads_watched'] > 0)
     $freq = (int)$task_cfg['frequency'];
     $expected_milestone = floor($user['total_ads_watched'] / $freq) * $freq;
     if ($expected_milestone > 0) {
-        $proof_check = $conn->query("SELECT status FROM task_proofs WHERE user_id='$user_id' AND milestone=$expected_milestone ORDER BY id DESC LIMIT 1");
+        $stmt_pchk = $conn->prepare("SELECT status FROM task_proofs WHERE user_id = ? AND milestone = ? ORDER BY id DESC LIMIT 1");
+        $stmt_pchk->bind_param("si", $user_id, $expected_milestone);
+        $stmt_pchk->execute();
+        $proof_check = $stmt_pchk->get_result();
         if ($proof_check->num_rows == 0) {
             $is_locked = true; $proof_status = 'pending_upload'; $milestone = $expected_milestone;
         } else {
             $p_row = $proof_check->fetch_assoc();
             if ($p_row['status'] === 'rejected') { $is_locked = true; $proof_status = 'rejected'; $milestone = $expected_milestone; }
         }
+        $stmt_pchk->close();
     }
 }
 
@@ -405,14 +490,21 @@ $any_locked = $need_click_lock || $is_locked;
     <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="assets/mining-theme.css">
 
-    <script src="https://richinfo.co/richpartners/telegram/js/tg-ob.js"></script>
+    <script src="https://richinfo.co/richpartners/telegram/js/tg-ob.js" defer></script>
     <script>
-        window.TelegramAdsController = new TelegramAdsController();
-        window.TelegramAdsController.initialize({ pubId: "983524", appId: "7259" });
+        document.addEventListener('DOMContentLoaded', () => {
+            try {
+                if (typeof TelegramAdsController !== 'undefined') {
+                    window.TelegramAdsController = new TelegramAdsController();
+                    window.TelegramAdsController.initialize({ pubId: "983524", appId: "7259" });
+                }
+            } catch (e) {}
+        });
     </script>
 
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"/>
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <script src="assets/auth-client.js" defer></script>
 
     <?php if ($net_m['status']   == 'on'): ?>
     <script src="//libtl.com/sdk.js" data-zone="<?= $net_m['ad_id'] ?>" data-sdk="show_<?= $net_m['ad_id'] ?>"></script>
@@ -490,28 +582,86 @@ $any_locked = $need_click_lock || $is_locked;
         .click-progress-bar .cp-text { font-size:12px; color:var(--muted2); flex:1; }
         .click-progress-bar .cp-count { font-size:13px; font-weight:700; color:var(--primary); }
 
-        .pills-scroll { display:flex; gap:10px; overflow-x:auto; padding:5px 18px 15px; scrollbar-width:none; }
-        .pill { padding:8px 16px; background:var(--surface); border:1px solid var(--border); border-radius:20px; font-size:0.8rem; font-weight:500; color:var(--muted2); white-space:nowrap; }
-        .pill.active { background:var(--surface2); color:var(--text); border-color:var(--border2); font-weight:700; }
+        .pills-scroll { display:flex; gap:8px; overflow-x:auto; padding:8px 18px 14px; scrollbar-width:none; }
+        .pill { padding:7px 14px; background:var(--surface); border:1px solid var(--border); border-radius:20px; font-size:0.76rem; font-weight:600; color:var(--muted2); white-space:nowrap; cursor:pointer; transition:.2s; }
+        .pill.active { background:rgba(0,245,212,0.14); color:var(--primary); border-color:rgba(0,245,212,0.45); font-weight:700; }
         .pill i { margin-right:5px; }
 
-        .grid-container { display:grid; grid-template-columns:repeat(2,1fr); gap:12px; padding:0 18px 20px; }
-        .task-card { background:var(--surface); border:1px solid var(--border); border-radius:20px; padding:16px 10px; display:flex; flex-direction:column; align-items:center; gap:10px; position:relative; transition:.2s; box-shadow:0 4px 12px rgba(0,0,0,0.1); }
-        .task-card:not(.disabled):active { transform:scale(0.97); border-color:var(--border2); }
-        .task-card.disabled { filter:grayscale(1); opacity:.5; pointer-events:none; background:rgba(0,0,0,.2); }
+        /* Rig Telemetry Banner */
+        .rig-telemetry {
+            margin: 10px 18px 4px;
+            background: linear-gradient(150deg, rgba(15, 23, 42, 0.94), rgba(8, 15, 32, 0.98));
+            border: 1px solid rgba(0, 245, 212, 0.22);
+            border-radius: 16px;
+            padding: 11px 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .rt-top { display: flex; justify-content: space-between; align-items: center; }
+        .rt-stat { display: flex; flex-direction: column; gap: 1px; }
+        .rt-lbl { font-size: 0.6rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.7px; }
+        .rt-val { font-family: 'JetBrains Mono', monospace; font-size: 0.88rem; font-weight: 700; color: var(--primary); }
+        .rt-console {
+            background: rgba(6, 9, 19, 0.75);
+            border: 1px solid rgba(148, 163, 184, 0.14);
+            border-radius: 9px;
+            padding: 6px 10px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.66rem;
+            color: #94a3b8;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+        .rt-console span.hash-ok { color: #34d399; font-weight: 700; }
 
-        .card-badge { position:absolute; top:10px; right:10px; background:var(--surface2); border:1px solid var(--border); padding:3px 6px; border-radius:8px; font-size:10px; font-weight:700; color:var(--gold); }
-        .card-icon { width:50px; height:50px; border-radius:14px; display:flex; align-items:center; justify-content:center; font-size:1.4rem; flex-shrink:0; }
-        .bg-spin    { background:rgba(108,99,255,0.15); color:#a78bfa; border:1px solid rgba(108,99,255,0.2); }
-        .bg-scratch { background:rgba(6,182,212,0.13);  color:#67e8f9; border:1px solid rgba(6,182,212,0.2); }
-        .bg-mystery { background:rgba(251,191,36,0.12); color:#fcd34d; border:1px solid rgba(251,191,36,0.2); }
-        .bg-boost   { background:rgba(234,179,8,0.12);  color:#fbbf24; border:1px solid rgba(234,179,8,0.2); }
-        .bg-claim   { background:rgba(16,185,129,0.13); color:#6ee7b7; border:1px solid rgba(16,185,129,0.2); }
-        .bg-unlock  { background:rgba(248,113,113,0.12);color:#fca5a5; border:1px solid rgba(248,113,113,0.2); }
+        .grid-container { display:grid; grid-template-columns:repeat(2,1fr); gap:12px; padding:0 18px 24px; }
+        .task-card {
+            background: linear-gradient(165deg, rgba(15, 23, 42, 0.92), rgba(10, 16, 30, 0.96));
+            border: 1px solid rgba(0, 245, 212, 0.16);
+            border-radius: 20px;
+            padding: 14px 11px 12px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+            position: relative;
+            transition: transform 0.18s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.28);
+            cursor: pointer;
+        }
+        .task-card:not(.disabled):hover { border-color: rgba(0, 245, 212, 0.45); }
+        .task-card:not(.disabled):active { transform:scale(0.97); }
+        .task-card.disabled { filter:grayscale(0.85); opacity:.52; pointer-events:none; background:rgba(10,14,24,0.65); }
 
-        .card-title { font-family:'Syne',sans-serif; font-size:0.9rem; font-weight:700; color:var(--text); text-align:center; line-height:1.2; }
-        .card-info  { font-size:0.7rem; color:var(--muted); font-weight:500; margin-top:-2px; }
-        .card-btn   { width:100%; margin-top:auto; border:none; border-radius:12px; padding:9px 0; font-family:'Syne',sans-serif; font-weight:700; font-size:0.8rem; color:#fff; cursor:pointer; transition:.2s; }
+        .rig-node-status {
+            position: absolute; top: 10px; left: 10px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.56rem; font-weight: 700;
+            color: #34d399; display: flex; align-items: center; gap: 4px;
+            background: rgba(16, 185, 129, 0.12); padding: 2px 6px; border-radius: 6px;
+        }
+        .rig-node-status.off { color: var(--muted); background: rgba(100,116,139,0.16); }
+        .rig-node-dot { width: 5px; height: 5px; border-radius: 50%; background: #10b981; box-shadow: 0 0 6px #10b981; }
+        .rig-node-status.off .rig-node-dot { background: var(--muted); box-shadow: none; }
+
+        .card-badge { position:absolute; top:10px; right:10px; background:rgba(251,191,36,0.12); border:1px solid rgba(251,191,36,0.28); padding:2px 6px; border-radius:7px; font-family:'JetBrains Mono',monospace; font-size:0.6rem; font-weight:700; color:var(--gold); }
+        .card-icon { width:46px; height:46px; border-radius:14px; display:flex; align-items:center; justify-content:center; font-size:1.3rem; flex-shrink:0; margin-top:16px; }
+        .bg-spin    { background:rgba(108,99,255,0.15); color:#a78bfa; border:1px solid rgba(108,99,255,0.25); }
+        .bg-scratch { background:rgba(6,182,212,0.13);  color:#67e8f9; border:1px solid rgba(6,182,212,0.25); }
+        .bg-mystery { background:rgba(251,191,36,0.12); color:#fcd34d; border:1px solid rgba(251,191,36,0.25); }
+        .bg-boost   { background:rgba(234,179,8,0.12);  color:#fbbf24; border:1px solid rgba(234,179,8,0.25); }
+        .bg-claim   { background:rgba(16,185,129,0.13); color:#6ee7b7; border:1px solid rgba(16,185,129,0.25); }
+        .bg-unlock  { background:rgba(248,113,113,0.12);color:#fca5a5; border:1px solid rgba(248,113,113,0.25); }
+
+        .card-title { font-family:'Space Grotesk',sans-serif; font-size:0.86rem; font-weight:700; color:var(--text); text-align:center; line-height:1.2; }
+        .rig-specs { font-family:'JetBrains Mono',monospace; font-size:0.62rem; color:var(--primary); background:rgba(0,245,212,0.08); padding:2px 8px; border-radius:6px; }
+        .card-info  { font-size:0.68rem; color:var(--muted2); font-weight:500; }
+        .rig-mini-trk { width:100%; height:4px; background:rgba(255,255,255,0.07); border-radius:4px; overflow:hidden; }
+        .rig-mini-fill { height:100%; background:linear-gradient(90deg, var(--primary), #38bdf8); border-radius:4px; transition:width 0.35s ease; }
+        .card-btn   { width:100%; margin-top:auto; border:none; border-radius:11px; padding:8px 0; font-family:'Space Grotesk',sans-serif; font-weight:700; font-size:0.74rem; letter-spacing:0.4px; color:#fff; cursor:pointer; transition:.2s; }
         .btn-spin    { background:linear-gradient(135deg,var(--primary),var(--secondary)); box-shadow:0 4px 10px rgba(108,99,255,0.3); }
         .btn-scratch { background:linear-gradient(135deg,#06b6d4,#0891b2); box-shadow:0 4px 10px rgba(6,182,212,0.3); }
         .btn-mystery { background:linear-gradient(135deg,#fbbf24,#d97706); box-shadow:0 4px 10px rgba(251,191,36,0.3); }
@@ -600,7 +750,7 @@ $any_locked = $need_click_lock || $is_locked;
 </div>
 
 <?php
-// Show click progress info bar (only when click_link is configured)
+// Show node sync progress bar (when click_link is configured)
 if ($click_link && !$need_click_lock):
     $total_watched  = (int)$user['total_ads_watched'];
     $ads_into_cycle = $total_watched % $click_freq;
@@ -608,124 +758,194 @@ if ($click_link && !$need_click_lock):
 ?>
 <div class="click-progress-bar">
     <div class="cp-icon">⚡</div>
-    <div class="cp-text">আরও <strong style="color:var(--text)"><?= $remaining_ads ?></strong> ব্লক মাইন করলে Node Sync ভেরিফাই করতে হবে</div>
-    <div class="cp-count mono-num"><?= $ads_into_cycle ?>/<?= $click_freq ?></div>
+    <div class="cp-text">Mine <strong id="syncRemaining" style="color:var(--text)"><?= $remaining_ads ?></strong> more block(s) until next Node Sync check</div>
+    <div class="cp-count mono-num" id="syncCycleCount"><?= $ads_into_cycle ?>/<?= $click_freq ?></div>
 </div>
 <?php endif; ?>
 
+<!-- Rig Telemetry Hero -->
+<div class="rig-telemetry">
+    <div class="rt-top">
+        <div class="rt-stat">
+            <span class="rt-lbl">Rig Cluster Power</span>
+            <span class="rt-val" id="rigClusterHash"><?= number_format(48.2 + ($daily_used * 2.4), 1) ?> MH/s</span>
+        </div>
+        <div class="rt-stat" style="text-align:center;">
+            <span class="rt-lbl">Active Rigs</span>
+            <span class="rt-val" style="color:#34d399;"><?= ($net_g['status']=='on') + ($net_ads['status']=='on') + ($net_m['status']=='on') + ($net_o['status']=='on') + ($net_rich['status']=='on') + ($net_a['status']=='on') ?> / 6</span>
+        </div>
+        <div class="rt-stat" style="text-align:right;">
+            <span class="rt-lbl">Node Temp</span>
+            <span class="rt-val" style="color:#fbbf24;">42°C OPTIMAL</span>
+        </div>
+    </div>
+    <div class="rt-console">
+        <span id="rigConsoleText">0x8a4f...e19c • Validating Share #<?= $daily_used + 1042 ?></span>
+        <span class="hash-ok">SYNCED</span>
+    </div>
+</div>
+
 <div class="pills-scroll">
-    <div class="pill active"><i class="fas fa-microchip"></i> All Rigs</div>
-    <div class="pill"><i class="fas fa-bolt"></i> High Hash</div>
-    <div class="pill"><i class="fas fa-server"></i> Cloud Nodes</div>
-    <div class="pill"><i class="fas fa-cube"></i> Block Pools</div>
+    <div class="pill active" onclick="filterRigs('all', this)"><i class="fas fa-microchip"></i> All Rigs</div>
+    <div class="pill" onclick="filterRigs('hash', this)"><i class="fas fa-bolt"></i> High Hash</div>
+    <div class="pill" onclick="filterRigs('cloud', this)"><i class="fas fa-server"></i> Cloud Nodes</div>
+    <div class="pill" onclick="filterRigs('pool', this)"><i class="fas fa-cube"></i> Block Pools</div>
 </div>
 
 <div class="grid-container">
 
-    <?php if($net_g['status']=='on'): ?>
-    <div class="task-card<?= $any_locked ? ' disabled' : '' ?>" id="card-gigapub" onclick="onCardClick('gigapub')">
+    <?php
+    $g_pct = $net_g['daily_limit'] > 0 ? min(100, round(($user['today_gigapub_ads'] / $net_g['daily_limit']) * 100)) : 0;
+    if($net_g['status']=='on'): ?>
+    <div class="task-card<?= $any_locked ? ' disabled' : '' ?>" data-cat="hash" id="card-gigapub" onclick="onCardClick('gigapub')">
+        <span class="rig-node-status"><span class="rig-node-dot"></span>ONLINE</span>
         <span class="card-badge">+<?= number_format($net_g['reward_amount'],4) ?> WH</span>
         <div class="card-icon bg-spin"><i class="fas fa-microchip"></i></div>
         <div class="card-title">Quantum Rig Alpha</div>
+        <div class="rig-specs">48.5 MH/s</div>
         <div class="card-info"><span id="prog-gigapub"><?= $user['today_gigapub_ads'] ?>/<?= $net_g['daily_limit'] ?></span> Blocks</div>
+        <div class="rig-mini-trk"><div class="rig-mini-fill" id="bar-gigapub" style="width:<?= $g_pct ?>%"></div></div>
         <button class="card-btn btn-spin" id="btn-gigapub" style="color:#04111a;">OVERCLOCK</button>
     </div>
     <?php else: ?>
-    <div class="task-card disabled">
+    <div class="task-card disabled" data-cat="hash">
+        <span class="rig-node-status off"><span class="rig-node-dot"></span>OFFLINE</span>
         <span class="card-badge">+<?= number_format($net_g['reward_amount'],4) ?> WH</span>
         <div class="card-icon bg-spin"><i class="fas fa-microchip"></i></div>
         <div class="card-title">Quantum Rig Alpha</div>
+        <div class="rig-specs">48.5 MH/s</div>
         <div class="card-info"><?= $user['today_gigapub_ads'] ?>/<?= $net_g['daily_limit'] ?> Blocks</div>
+        <div class="rig-mini-trk"><div class="rig-mini-fill" style="width:<?= $g_pct ?>%"></div></div>
         <button class="card-btn" style="background:var(--surface2);color:var(--muted);">OFFLINE</button>
     </div>
     <?php endif; ?>
 
-    <?php if($net_ads['status']=='on'): ?>
-    <div class="task-card<?= $any_locked ? ' disabled' : '' ?>" id="card-adsgram" onclick="onCardClick('adsgram')">
+    <?php
+    $ads_pct = $net_ads['daily_limit'] > 0 ? min(100, round(($user['today_adsgram_ads'] / $net_ads['daily_limit']) * 100)) : 0;
+    if($net_ads['status']=='on'): ?>
+    <div class="task-card<?= $any_locked ? ' disabled' : '' ?>" data-cat="hash" id="card-adsgram" onclick="onCardClick('adsgram')">
+        <span class="rig-node-status"><span class="rig-node-dot"></span>ONLINE</span>
         <span class="card-badge">+<?= number_format($net_ads['reward_amount'],4) ?> WH</span>
         <div class="card-icon bg-scratch"><i class="fas fa-bolt"></i></div>
         <div class="card-title">Neural Miner Beta</div>
+        <div class="rig-specs">36.0 MH/s</div>
         <div class="card-info"><span id="prog-adsgram"><?= $user['today_adsgram_ads'] ?>/<?= $net_ads['daily_limit'] ?></span> Blocks</div>
+        <div class="rig-mini-trk"><div class="rig-mini-fill" id="bar-adsgram" style="width:<?= $ads_pct ?>%"></div></div>
         <button class="card-btn btn-scratch" id="btn-adsgram">REFILL POWER</button>
     </div>
     <?php else: ?>
-    <div class="task-card disabled">
+    <div class="task-card disabled" data-cat="hash">
+        <span class="rig-node-status off"><span class="rig-node-dot"></span>OFFLINE</span>
         <span class="card-badge">+<?= number_format($net_ads['reward_amount'],4) ?> WH</span>
         <div class="card-icon bg-scratch"><i class="fas fa-bolt"></i></div>
         <div class="card-title">Neural Miner Beta</div>
+        <div class="rig-specs">36.0 MH/s</div>
         <div class="card-info"><?= $user['today_adsgram_ads'] ?>/<?= $net_ads['daily_limit'] ?> Blocks</div>
+        <div class="rig-mini-trk"><div class="rig-mini-fill" style="width:<?= $ads_pct ?>%"></div></div>
         <button class="card-btn" style="background:var(--surface2);color:var(--muted);">OFFLINE</button>
     </div>
     <?php endif; ?>
 
-    <?php if($net_m['status']=='on'): ?>
-    <div class="task-card<?= $any_locked ? ' disabled' : '' ?>" id="card-monetag" onclick="onCardClick('monetag')">
+    <?php
+    $m_pct = $net_m['daily_limit'] > 0 ? min(100, round(($user['today_monetag_ads'] / $net_m['daily_limit']) * 100)) : 0;
+    if($net_m['status']=='on'): ?>
+    <div class="task-card<?= $any_locked ? ' disabled' : '' ?>" data-cat="cloud" id="card-monetag" onclick="onCardClick('monetag')">
+        <span class="rig-node-status"><span class="rig-node-dot"></span>ONLINE</span>
         <span class="card-badge">+<?= number_format($net_m['reward_amount'],4) ?> WH</span>
         <div class="card-icon bg-mystery"><i class="fas fa-cube"></i></div>
         <div class="card-title">Cloud Node Gamma</div>
+        <div class="rig-specs">54.2 MH/s</div>
         <div class="card-info"><span id="prog-monetag"><?= $user['today_monetag_ads'] ?>/<?= $net_m['daily_limit'] ?></span> Blocks</div>
+        <div class="rig-mini-trk"><div class="rig-mini-fill" id="bar-monetag" style="width:<?= $m_pct ?>%"></div></div>
         <button class="card-btn btn-mystery" id="btn-monetag" style="color:#04111a;">CLAIM BLOCK</button>
     </div>
     <?php else: ?>
-    <div class="task-card disabled">
+    <div class="task-card disabled" data-cat="cloud">
+        <span class="rig-node-status off"><span class="rig-node-dot"></span>OFFLINE</span>
         <span class="card-badge">+<?= number_format($net_m['reward_amount'],4) ?> WH</span>
         <div class="card-icon bg-mystery"><i class="fas fa-cube"></i></div>
         <div class="card-title">Cloud Node Gamma</div>
+        <div class="rig-specs">54.2 MH/s</div>
         <div class="card-info"><?= $user['today_monetag_ads'] ?>/<?= $net_m['daily_limit'] ?> Blocks</div>
+        <div class="rig-mini-trk"><div class="rig-mini-fill" style="width:<?= $m_pct ?>%"></div></div>
         <button class="card-btn" style="background:var(--surface2);color:var(--muted);">OFFLINE</button>
     </div>
     <?php endif; ?>
 
-    <?php if($net_o['status']=='on'): ?>
-    <div class="task-card<?= $any_locked ? ' disabled' : '' ?>" id="card-onclckvd" onclick="onCardClick('onclckvd')">
+    <?php
+    $o_pct = $net_o['daily_limit'] > 0 ? min(100, round(($user['today_onclckvd_ads'] / $net_o['daily_limit']) * 100)) : 0;
+    if($net_o['status']=='on'): ?>
+    <div class="task-card<?= $any_locked ? ' disabled' : '' ?>" data-cat="hash" id="card-onclckvd" onclick="onCardClick('onclckvd')">
+        <span class="rig-node-status"><span class="rig-node-dot"></span>ONLINE</span>
         <span class="card-badge">+<?= number_format($net_o['reward_amount'],4) ?> WH</span>
         <div class="card-icon bg-boost"><i class="fas fa-tachometer-alt"></i></div>
         <div class="card-title">Turbo Core 2x</div>
+        <div class="rig-specs">62.0 MH/s</div>
         <div class="card-info"><span id="prog-onclckvd"><?= $user['today_onclckvd_ads'] ?>/<?= $net_o['daily_limit'] ?></span> Blocks</div>
+        <div class="rig-mini-trk"><div class="rig-mini-fill" id="bar-onclckvd" style="width:<?= $o_pct ?>%"></div></div>
         <button class="card-btn btn-boost" id="btn-onclckvd" style="color:#04111a;">BOOST 2X</button>
     </div>
     <?php else: ?>
-    <div class="task-card disabled">
+    <div class="task-card disabled" data-cat="hash">
+        <span class="rig-node-status off"><span class="rig-node-dot"></span>OFFLINE</span>
         <span class="card-badge">+<?= number_format($net_o['reward_amount'],4) ?> WH</span>
         <div class="card-icon bg-boost"><i class="fas fa-tachometer-alt"></i></div>
         <div class="card-title">Turbo Core 2x</div>
+        <div class="rig-specs">62.0 MH/s</div>
         <div class="card-info"><?= $user['today_onclckvd_ads'] ?>/<?= $net_o['daily_limit'] ?> Blocks</div>
+        <div class="rig-mini-trk"><div class="rig-mini-fill" style="width:<?= $o_pct ?>%"></div></div>
         <button class="card-btn" style="background:var(--surface2);color:var(--muted);">OFFLINE</button>
     </div>
     <?php endif; ?>
 
-    <?php if($net_rich['status']=='on'): ?>
-    <div class="task-card<?= $any_locked ? ' disabled' : '' ?>" id="card-richads" onclick="onCardClick('richads')">
+    <?php
+    $r_pct = $net_rich['daily_limit'] > 0 ? min(100, round(($user['today_richads_ads'] / $net_rich['daily_limit']) * 100)) : 0;
+    if($net_rich['status']=='on'): ?>
+    <div class="task-card<?= $any_locked ? ' disabled' : '' ?>" data-cat="cloud" id="card-richads" onclick="onCardClick('richads')">
+        <span class="rig-node-status"><span class="rig-node-dot"></span>ONLINE</span>
         <span class="card-badge">+<?= number_format($net_rich['reward_amount'],4) ?> WH</span>
         <div class="card-icon bg-claim"><i class="fas fa-server"></i></div>
         <div class="card-title">Hyper Hash Node</div>
+        <div class="rig-specs">44.8 MH/s</div>
         <div class="card-info"><span id="prog-richads"><?= $user['today_richads_ads'] ?>/<?= $net_rich['daily_limit'] ?></span> Blocks</div>
+        <div class="rig-mini-trk"><div class="rig-mini-fill" id="bar-richads" style="width:<?= $r_pct ?>%"></div></div>
         <button class="card-btn btn-claim" id="btn-richads">MINE HASH</button>
     </div>
     <?php else: ?>
-    <div class="task-card disabled">
+    <div class="task-card disabled" data-cat="cloud">
+        <span class="rig-node-status off"><span class="rig-node-dot"></span>OFFLINE</span>
         <span class="card-badge">+<?= number_format($net_rich['reward_amount'],4) ?> WH</span>
         <div class="card-icon bg-claim"><i class="fas fa-server"></i></div>
         <div class="card-title">Hyper Hash Node</div>
+        <div class="rig-specs">44.8 MH/s</div>
         <div class="card-info"><?= $user['today_richads_ads'] ?>/<?= $net_rich['daily_limit'] ?> Blocks</div>
+        <div class="rig-mini-trk"><div class="rig-mini-fill" style="width:<?= $r_pct ?>%"></div></div>
         <button class="card-btn" style="background:var(--surface2);color:var(--muted);">OFFLINE</button>
     </div>
     <?php endif; ?>
 
-    <?php if($net_a['status']=='on'): ?>
-    <div class="task-card<?= $any_locked ? ' disabled' : '' ?>" id="card-adexora" onclick="onCardClick('adexora')">
+    <?php
+    $a_pct = $net_a['daily_limit'] > 0 ? min(100, round(($user['today_adexora_ads'] / $net_a['daily_limit']) * 100)) : 0;
+    if($net_a['status']=='on'): ?>
+    <div class="task-card<?= $any_locked ? ' disabled' : '' ?>" data-cat="pool" id="card-adexora" onclick="onCardClick('adexora')">
+        <span class="rig-node-status"><span class="rig-node-dot"></span>ONLINE</span>
         <span class="card-badge">+<?= number_format($net_a['reward_amount'],4) ?> WH</span>
         <div class="card-icon bg-unlock"><i class="fas fa-network-wired"></i></div>
         <div class="card-title">Fusion Pool Zeta</div>
+        <div class="rig-specs">39.5 MH/s</div>
         <div class="card-info"><span id="prog-adexora"><?= $user['today_adexora_ads'] ?>/<?= $net_a['daily_limit'] ?></span> Blocks</div>
+        <div class="rig-mini-trk"><div class="rig-mini-fill" id="bar-adexora" style="width:<?= $a_pct ?>%"></div></div>
         <button class="card-btn btn-unlock" id="btn-adexora">SYNC POOL</button>
     </div>
     <?php else: ?>
-    <div class="task-card disabled">
+    <div class="task-card disabled" data-cat="pool">
+        <span class="rig-node-status off"><span class="rig-node-dot"></span>OFFLINE</span>
         <span class="card-badge">+<?= number_format($net_a['reward_amount'],4) ?> WH</span>
         <div class="card-icon bg-unlock"><i class="fas fa-network-wired"></i></div>
         <div class="card-title">Fusion Pool Zeta</div>
+        <div class="rig-specs">39.5 MH/s</div>
         <div class="card-info"><?= $user['today_adexora_ads'] ?>/<?= $net_a['daily_limit'] ?> Blocks</div>
+        <div class="rig-mini-trk"><div class="rig-mini-fill" style="width:<?= $a_pct ?>%"></div></div>
         <button class="card-btn" style="background:var(--surface2);color:var(--muted);">OFFLINE</button>
     </div>
     <?php endif; ?>
@@ -758,16 +978,16 @@ if ($click_link && !$need_click_lock):
 <div id="toast"></div>
 
 <!-- ══════════════════════════════════════ -->
-<!--  CLICK MODAL (৫ Ad পরে click required) -->
+<!--  NODE SYNC CALIBRATION MODAL          -->
 <!-- ══════════════════════════════════════ -->
 <div class="modal-overlay" id="clickModal" style="display:none;">
     <div class="modal-box">
-        <div style="font-size:36px;margin-bottom:6px;">🖱️</div>
-        <h3 style="font-family:'Syne';font-size:20px;margin-bottom:6px;">Ad Click Required</h3>
+        <div style="font-size:36px;margin-bottom:6px;">⚡</div>
+        <h3 style="font-family:'Space Grotesk',sans-serif;font-size:20px;margin-bottom:6px;">Node Sync Calibration</h3>
         <p style="color:var(--muted);font-size:13px;line-height:1.5;margin-bottom:20px;">
-            <span id="clickMileLabel">৫</span> টি Ad দেখা হয়েছে।<br>
-            নিচের link-এ Click করো এবং<br>
-            <strong style="color:var(--text)">৩০ সেকেন্ড</strong> সেখানে থাকো।
+            <span id="clickMileLabel">5</span> blocks mined.<br>
+            Open the Node Explorer below and keep it active for<br>
+            <strong style="color:var(--text)">30 seconds</strong> to calibrate your rig.
         </p>
 
         <!-- Timer ring (shows after click) -->
@@ -781,23 +1001,23 @@ if ($click_link && !$need_click_lock):
         <!-- Done message -->
         <div id="clickDoneMsg" style="display:none;margin-bottom:16px;">
             <div style="font-size:40px;margin-bottom:8px;">✅</div>
-            <div style="color:var(--green);font-weight:700;font-size:16px;">Done! Unlocking...</div>
+            <div style="color:var(--green);font-weight:700;font-size:16px;">Node Synced! Unlocking rigs...</div>
         </div>
 
         <!-- Visit button -->
         <button class="card-btn btn-spin pulse-btn" id="visitSiteBtn"
-                style="width:100%;padding:14px;font-size:15px;"
+                style="width:100%;padding:14px;font-size:15px;color:#04111a;"
                 onclick="onVisitClick()">
-            <i class="fas fa-external-link-alt"></i> &nbsp;Visit Website
+            <i class="fas fa-external-link-alt"></i> &nbsp;Open Node Explorer
         </button>
         <div style="margin-top:8px;font-size:11px;color:var(--muted);">
-            Website খুলবে → ৩০ সেকেন্ড থাকো → ফিরে এসো
+            Explorer opens &rarr; Stay 30s &rarr; Return to resume mining
         </div>
     </div>
 </div>
 
 <!-- ══════════════════════════════════════ -->
-<!--  SCREENSHOT PROOF MODAL (existing)   -->
+<!--  RIG HASH VERIFICATION MODAL          -->
 <!-- ══════════════════════════════════════ -->
 <?php if ($is_locked && !$need_click_lock): ?>
 <div class="modal-overlay" id="taskModal">
@@ -805,18 +1025,18 @@ if ($click_link && !$need_click_lock):
         <div id="noticeView">
             <?php if($proof_status === 'rejected'): ?>
             <div style="background:rgba(248,113,113,0.12);color:#fca5a5;padding:10px;border-radius:8px;font-size:12px;margin-bottom:15px;">
-                <i class="fas fa-exclamation-triangle"></i> Proof Rejected. Upload again.
+                <i class="fas fa-exclamation-triangle"></i> Verification Rejected. Please upload again.
             </div>
             <?php endif; ?>
             <div style="font-size:30px;margin-bottom:15px;">🛡️</div>
-            <h3 style="font-family:'Syne';font-size:20px;margin-bottom:10px;">Verification</h3>
-            <p style="color:var(--muted);font-size:14px;line-height:1.4;margin-bottom:20px;"><?= htmlspecialchars($task_cfg['description'] ?: 'Complete task and upload a screenshot.') ?></p>
-            <button class="card-btn btn-spin" style="width:100%;padding:14px;" onclick="playTaskAd()"><i class="fas fa-play"></i> Watch Ad</button>
+            <h3 style="font-family:'Space Grotesk',sans-serif;font-size:20px;margin-bottom:10px;">Rig Hash Verification</h3>
+            <p style="color:var(--muted);font-size:14px;line-height:1.4;margin-bottom:20px;"><?= htmlspecialchars($task_cfg['description'] ?: 'Run node check and upload your verification snapshot.') ?></p>
+            <button class="card-btn btn-spin" style="width:100%;padding:14px;color:#04111a;" onclick="playTaskAd()"><i class="fas fa-play"></i> Run Node Check</button>
             <button onclick="document.getElementById('taskModal').style.display='none'" style="background:none;border:none;color:var(--muted);margin-top:12px;font-weight:600;cursor:pointer;width:100%;">Cancel</button>
         </div>
         <div id="uploadView" style="display:none;">
             <div style="font-size:30px;margin-bottom:10px;">📸</div>
-            <h3 style="font-family:'Syne';font-size:20px;margin-bottom:10px;">Upload Screenshot</h3>
+            <h3 style="font-family:'Space Grotesk',sans-serif;font-size:20px;margin-bottom:10px;">Upload Snapshot</h3>
             <div class="upload-zone" onclick="document.getElementById('proofInput').click()">
                 <i class="fas fa-cloud-upload-alt" style="font-size:24px;margin-bottom:5px;display:block;"></i>
                 <span id="fileName">Tap to select</span>
@@ -948,6 +1168,30 @@ function showToast(msg) {
     t._t = setTimeout(() => t.classList.remove('show'), 3000);
 }
 
+function filterRigs(cat, el) {
+    document.querySelectorAll('.pills-scroll .pill').forEach(p => p.classList.remove('active'));
+    if (el) el.classList.add('active');
+    document.querySelectorAll('.grid-container .task-card').forEach(card => {
+        if (cat === 'all' || card.dataset.cat === cat) {
+            card.style.display = 'flex';
+        } else {
+            card.style.display = 'none';
+        }
+    });
+}
+
+(function() {
+    const cEl = document.getElementById('rigConsoleText');
+    if (!cEl) return;
+    let share = <?= $daily_used + 1042 ?>;
+    setInterval(() => {
+        share++;
+        const h1 = Math.random().toString(16).substring(2, 6);
+        const h2 = Math.random().toString(16).substring(2, 6);
+        cEl.textContent = `0x${h1}...${h2} • Validating Share #${share}`;
+    }, 2600);
+})();
+
 function updateUI() {
     const dTotal = Object.values(state.daily).reduce((a,b)=>+a+ +b, 0);
     const hTotal = Object.values(state.hourly).reduce((a,b)=>+a+ +b, 0);
@@ -956,13 +1200,29 @@ function updateUI() {
     document.getElementById('txt-h').innerText = `${hTotal} / ${config.limits.hourly.total}`;
     document.getElementById('bar-h').style.width = config.limits.hourly.total ? `${Math.min(100,(hTotal/config.limits.hourly.total)*100)}%` : '0%';
 
+    const clusterEl = document.getElementById('rigClusterHash');
+    if (clusterEl) clusterEl.innerText = (48.2 + (dTotal * 2.4)).toFixed(1) + ' MH/s';
+
+    const syncRemEl = document.getElementById('syncRemaining');
+    const syncCycEl = document.getElementById('syncCycleCount');
+    if (syncRemEl && syncCycEl && config.clickFreq > 0) {
+        const into = state.totalWatched % config.clickFreq;
+        const rem = (into === 0 && state.totalWatched > 0) ? 0 : config.clickFreq - into;
+        syncRemEl.innerText = rem;
+        syncCycEl.innerText = `${into}/${config.clickFreq}`;
+    }
+
     ['monetag','gigapub','adexora','onclckvd','adsgram','richads'].forEach(net => {
         const prog = document.getElementById('prog-' + net);
+        const bar  = document.getElementById('bar-' + net);
         const btn  = document.getElementById('btn-'  + net);
         if (prog) prog.innerText = `${state.daily[net]} / ${config.limits.daily[net]}`;
+        if (bar && config.limits.daily[net] > 0) {
+            bar.style.width = `${Math.min(100, Math.round((state.daily[net] / config.limits.daily[net]) * 100))}%`;
+        }
         if (btn && config.status[net] === 'on') {
             if (state.daily[net] >= config.limits.daily[net] || state.hourly[net] >= config.limits.hourly[net]) {
-                btn.innerText = 'DONE ✓'; btn.disabled = true;
+                btn.innerText = 'MAXED ✓'; btn.disabled = true;
                 btn.style.background = 'var(--surface)'; btn.style.color = 'var(--muted)';
             }
         }
@@ -982,7 +1242,7 @@ function showClickModal(milestone, url) {
     document.getElementById('clickDoneMsg').style.display  = 'none';
     document.getElementById('visitSiteBtn').style.display  = 'block';
     document.getElementById('visitSiteBtn').disabled       = false;
-    document.getElementById('visitSiteBtn').innerHTML      = '<i class="fas fa-external-link-alt"></i> &nbsp;Visit Website';
+    document.getElementById('visitSiteBtn').innerHTML      = '<i class="fas fa-external-link-alt"></i> &nbsp;Open Node Explorer';
 
     document.getElementById('clickModal').style.display = 'flex';
 }
@@ -1025,7 +1285,9 @@ function onVisitClick() {
 
 async function doSaveClick(time_spent) {
     try {
-        const res = await (await fetch(window.location.href, {
+        const fetcher = window.apiCall ? window.apiCall : fetch;
+        const tgInitData = window.Telegram?.WebApp?.initData || '';
+        const res = await (await fetcher(window.location.href, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -1033,7 +1295,8 @@ async function doSaveClick(time_spent) {
                 user_id:    config.userId,
                 milestone:  clickModal_milestone,
                 click_url:  clickModal_url,
-                time_spent: time_spent
+                time_spent: time_spent,
+                tgInitData: tgInitData
             })
         })).json();
 
@@ -1042,13 +1305,18 @@ async function doSaveClick(time_spent) {
             document.getElementById('timerSection').style.display  = 'none';
             document.getElementById('visitSiteBtn').style.display  = 'none';
             document.getElementById('clickDoneMsg').style.display  = 'block';
-            setTimeout(() => location.reload(), 1600);
+            setTimeout(() => {
+                document.getElementById('clickModal').style.display = 'none';
+                document.querySelectorAll('.task-card.disabled').forEach(c => {
+                    if (c.id) c.classList.remove('disabled');
+                });
+                clickModal_milestone = 0;
+            }, 1000);
         } else {
-            // time was not enough, let user try again
-            showToast('৩০ সেকেন্ড পূরণ হয়নি! আবার চেষ্টা করো।');
+            showToast('30s sync not completed! Please try again.');
             document.getElementById('timerSection').style.display  = 'none';
             document.getElementById('visitSiteBtn').disabled       = false;
-            document.getElementById('visitSiteBtn').innerHTML      = '<i class="fas fa-redo"></i> &nbsp;Visit Again';
+            document.getElementById('visitSiteBtn').innerHTML      = '<i class="fas fa-redo"></i> &nbsp;Retry Sync';
         }
     } catch(e) {
         showToast('Connection error. Try again.');
@@ -1096,31 +1364,32 @@ function onCardClick(net) {
                 handleReward(net);
             } else {
                 setBtnLoading(net, false);
-                showToast(`Watch ${requiredWait}s to earn!`);
+                showToast(`Mining cycle requires ${requiredWait}s to validate block!`);
             }
         })
         .catch((reason) => {
             setBtnLoading(net, false);
             if (typeof reason === 'string' && reason.endsWith('_not_ready')) {
-                showToast('Ad SDK not ready, try again');
+                showToast('Node initializing, tap again in a moment');
             } else {
-                showToast('Ad not available right now');
+                showToast('No block share available right now');
             }
         });
 }
 
 async function handleReward(network) {
     try {
-        const res = await (await fetch(window.location.href, {
+        const fetcher = window.apiCall ? window.apiCall : fetch;
+        const tgInitData = window.Telegram?.WebApp?.initData || '';
+        const res = await (await fetcher(window.location.href, {
             method:  'POST',
             headers: { 'Content-Type': 'application/json' },
-            body:    JSON.stringify({ user_id: config.userId, network })
+            body:    JSON.stringify({ user_id: config.userId, network, tgInitData })
         })).json();
 
         setBtnLoading(network, false);
 
         if (res.success) {
-            // Update counts
             state.daily.monetag   = +res.today_monetag;
             state.daily.gigapub   = +res.today_gigapub;
             state.daily.adexora   = +res.today_adexora;
@@ -1136,24 +1405,20 @@ async function handleReward(network) {
             state.totalWatched    = +res.total_watched;
 
             document.getElementById('balanceDisplay').innerText = parseFloat(res.new_balance).toFixed(4);
-            showToast(`+৳${res.amount} Added! 🎉`);
+            showToast(`+${res.amount} WH Mined! ⛏️`);
             updateUI();
 
-            // ── Check if click is now required ──
+            // Check if Node Sync is now required
             if (res.need_click && res.click_url) {
-                // Show click modal after short delay
                 setTimeout(() => {
-                    showToast('🖱️ এখন Ad Click করতে হবে!');
+                    showToast('⚡ Node Sync calibration required!');
                     showClickModal(res.click_milestone, res.click_url);
-                }, 800);
-            } else {
-                setTimeout(() => location.reload(), 1500);
+                }, 600);
             }
         } else {
-            // Server said click is required
             if (res.need_click && res.click_url) {
-                showToast('🖱️ আগে Ad Click করো!');
-                setTimeout(() => showClickModal(res.click_milestone, res.click_url), 500);
+                showToast('⚡ Complete Node Sync calibration first!');
+                setTimeout(() => showClickModal(res.click_milestone, res.click_url), 400);
             } else {
                 showToast(res.message || 'Error');
             }
@@ -1214,8 +1479,12 @@ async function submitTaskProof() {
     formData.append('user_id', config.userId);
     formData.append('milestone', currentMilestone);
     formData.append('proof_image', proofInput.files[0]);
+    if (window.Telegram?.WebApp?.initData) {
+        formData.append('tgInitData', window.Telegram.WebApp.initData);
+    }
     try {
-        const res = await (await fetch(window.location.href, { method:'POST', body: formData })).json();
+        const fetcher = window.apiCall ? window.apiCall : fetch;
+        const res = await (await fetcher(window.location.href, { method:'POST', body: formData })).json();
         if (res.success) { showToast(res.message); setTimeout(() => location.reload(), 1500); }
         else { showToast(res.message); btn.disabled=false; btn.innerHTML='<i class="fas fa-check-circle"></i> Submit Proof'; }
     } catch(e) { showToast('Error'); btn.disabled=false; btn.innerHTML='<i class="fas fa-check-circle"></i> Submit Proof'; }

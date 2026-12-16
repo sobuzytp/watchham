@@ -4,6 +4,7 @@
 // =================================================================
 require_once 'momitagu.php';
 session_start();
+session_write_close();
 require_once '../config.php';
  $conn = require_once '../db.php';
 
@@ -32,7 +33,7 @@ if ($stmt_currency) {
  $stmt_user->execute();
  $user = $stmt_user->get_result()->fetch_assoc();
 if (!$user) {
-    die("ব্যবহারকারীকে খুঁজে পাওয়া যায়নি।");
+    die("Miner profile not found.");
 }
  $stmt_user->close();
  $conn->close();

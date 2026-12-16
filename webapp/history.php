@@ -295,9 +295,9 @@ if ($stmt) {
             <?php endforeach; ?>
         <?php else: ?>
             <div class="empty-state">
-                <i class="fas fa-coins empty-icon"></i>
-                <h3>No History Found</h3>
-                <p>Watch ads to earn rewards.</p>
+                <i class="fas fa-cubes empty-icon"></i>
+                <h3>No Block Logs Yet</h3>
+                <p>Activate your mining rigs to record block rewards.</p>
             </div>
         <?php endif; ?>
     </div>

@@ -1,15 +1,16 @@
 <?php
 // =================================================================
-// REFER & EARN PAGE (Matching Dashboard UI)
+// MINING SQUAD PAGE (Matching Dashboard UI)
 // =================================================================
 session_start();
+session_write_close();
 require_once '../config.php';
  $conn = require_once '../db.php';
 
-// URL থেকে user_id গ্রহণ করা
+// Get user_id from URL
  $user_id = intval($_GET['user_id'] ?? 0);
 
-// ইউজার ডাটা ফেচ করা
+// Fetch user data
  $stmt = $conn->prepare("SELECT * FROM users WHERE chat_id = ?");
  $stmt->bind_param('i', $user_id);
  $stmt->execute();
@@ -18,24 +19,24 @@ if (!$user) {
     die("User not found");
 }
 
-// ▼▼ আপনার রঙ এবং টেক্সট ডাটাবেস থেকে লোড করা ▼▼
+// Default mining squad texts
  $default_texts = [
-    'title' => 'Invite your friend',
-    'referral_code_label' => 'YOUR REFERRAL CODE',
-    'step1_title' => 'How to Refer?',
-    'step1_desc' => 'Share your referral link with friends.',
-    'step2_title' => 'Link Share to Get 100 Tokens',
-    'step2_desc' => 'When your friends join, you get instant rewards.',
-    'step3_title' => '10 Friends Join',
-    'step3_desc' => 'Unlock special bonus rewards & milestones.',
-    'step4_title' => '50% Commission',
-    'step4_desc' => 'Earn from every task your referral completes.',
+    'title' => 'Build Your Mining Squad',
+    'referral_code_label' => 'YOUR NODE INVITE CODE',
+    'step1_title' => 'Share Node Link',
+    'step1_desc' => 'Invite fellow miners using your node link.',
+    'step2_title' => 'Expand Squad Hashrate',
+    'step2_desc' => 'When new miners join, your squad power increases.',
+    'step3_title' => '10 Squad Miners',
+    'step3_desc' => 'Unlock special cluster hash milestones.',
+    'step4_title' => 'Squad Commission',
+    'step4_desc' => 'Receive hash bonuses from every block your squad mines.',
     'share_btn' => 'Share',
     'telegram_share_btn' => 'Share on Telegram',
-    'share_text' => 'Join and Earn! 💰',
+    'share_text' => 'Join my Cloud Mining Squad!',
 ];
 
-// ডাটাবেস থেকে টেক্সট লোড করা
+// Load texts from database
  $texts = $default_texts; 
  $stmt_texts = $conn->prepare("SELECT text_key, text_content FROM refer_texts");
  $stmt_texts->execute();
@@ -49,7 +50,7 @@ if ($result_texts->num_rows > 0) {
     $texts = array_merge($default_texts, $db_texts);
 }
 
-// ডাটাবেস থেকে কালার লোড করা
+// Load colors from database
  $color_settings = [];
  $color_query = $conn->query("SELECT setting_name, setting_value FROM refercolor");
 if ($color_query && $color_query->num_rows > 0) {
@@ -58,7 +59,7 @@ if ($color_query && $color_query->num_rows > 0) {
     }
 }
 
-// বট ইউজারনেম ফেচ
+// Fetch bot username
  $bot_username = "WatchHamBot";
  $bot_username_query = $conn->query("SELECT bot_username FROM referlink ORDER BY id DESC LIMIT 1");
 if ($bot_username_query && $bot_username_query->num_rows > 0) {
@@ -75,14 +76,14 @@ if ($bot_username_query && $bot_username_query->num_rows > 0) {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <title>Refer & Earn</title>
+    <title>Mining Squad</title>
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
     
     
     
     
     
-    <script type="text/javascript" src="https://cdn.tgads.space/assets/js/adexium-widget.min.js"></script>
+    <script type="text/javascript" src="https://cdn.tgads.space/assets/js/adexium-widget.min.js" defer></script>
 <script type="text/javascript">
     document.addEventListener('DOMContentLoaded', () => {
         const adexiumWidget = new AdexiumWidget({wid: 'f8debebf-2e57-452c-be97-3edb449044ac', adFormat: 'interstitial'});
@@ -495,7 +496,7 @@ if ($bot_username_query && $bot_username_query->num_rows > 0) {
             if (navigator.share) {
                 try {
                     await navigator.share({
-                        title: 'Join and Earn!',
+                        title: 'Join Cloud Mining Squad!',
                         text: shareText,
                         url: referralLink,
                     });

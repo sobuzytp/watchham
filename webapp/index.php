@@ -8,6 +8,7 @@ session_start();
 if (!isset($_SESSION['is_new_visit'])) {
     $_SESSION['is_new_visit'] = true;
 }
+session_write_close();
 
 require_once '../config.php';
 $conn = require_once '../db.php';
@@ -16,67 +17,72 @@ if (!$conn) {
     die("Database connection failed. Please check the database configuration.");
 }
 
-$create_color_table = "
-CREATE TABLE IF NOT EXISTS indexcolor (
-    color_name VARCHAR(50) PRIMARY KEY,
-    hex_code VARCHAR(100) NOT NULL
-);
-";
-$conn->query($create_color_table);
+$index_mig_flag = sys_get_temp_dir() . '/watchham_index_migrated_v1.flag';
+if (!is_file($index_mig_flag)) {
+    $create_color_table = "
+    CREATE TABLE IF NOT EXISTS indexcolor (
+        color_name VARCHAR(50) PRIMARY KEY,
+        hex_code VARCHAR(100) NOT NULL
+    );
+    ";
+    $conn->query($create_color_table);
 
-$create_text_table = "
-CREATE TABLE IF NOT EXISTS sitetext (
-    text_name VARCHAR(50) PRIMARY KEY,
-    text_content VARCHAR(255) NOT NULL
-);
-";
-$conn->query($create_text_table);
+    $create_text_table = "
+    CREATE TABLE IF NOT EXISTS sitetext (
+        text_name VARCHAR(50) PRIMARY KEY,
+        text_content VARCHAR(255) NOT NULL
+    );
+    ";
+    $conn->query($create_text_table);
 
-$create_notice_table = "
-CREATE TABLE IF NOT EXISTS notices (
-    id INT(11) NOT NULL AUTO_INCREMENT,
-    notice_title VARCHAR(255) NOT NULL,
-    notice_body TEXT NOT NULL,
-    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    PRIMARY KEY (id)
-);
-";
-$conn->query($create_notice_table);
+    $create_notice_table = "
+    CREATE TABLE IF NOT EXISTS notices (
+        id INT(11) NOT NULL AUTO_INCREMENT,
+        notice_title VARCHAR(255) NOT NULL,
+        notice_body TEXT NOT NULL,
+        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (id)
+    );
+    ";
+    $conn->query($create_notice_table);
 
-function insert_defaults($conn) {
-    $check_colors_query = $conn->query("SELECT COUNT(*) FROM indexcolor");
-    $color_count = $check_colors_query ? $check_colors_query->fetch_row()[0] : 0;
-    if ($color_count == 0) {
-        $insert_colors_sql = "INSERT INTO indexcolor (color_name, hex_code) VALUES
-        ('primary', '#6c63ff'), ('secondary', '#5a52e0'), ('text_dark', '#1a1a2e'), ('text_light', '#fff'), ('bg_light', '#0f0f1a'), ('card_bg', '#1a1a2e'), ('card_shadow', 'rgba(108,99,255,0.15)'), ('icon_bg', 'rgba(108,99,255,0.15)'), ('menu_bg', '#12121f'), ('overlay_color', 'rgba(0, 0, 0, 0.7)');";
-        $conn->query($insert_colors_sql);
+    function insert_defaults($conn) {
+        $check_colors_query = $conn->query("SELECT COUNT(*) FROM indexcolor");
+        $color_count = $check_colors_query ? $check_colors_query->fetch_row()[0] : 0;
+        if ($color_count == 0) {
+            $insert_colors_sql = "INSERT INTO indexcolor (color_name, hex_code) VALUES
+            ('primary', '#6c63ff'), ('secondary', '#5a52e0'), ('text_dark', '#1a1a2e'), ('text_light', '#fff'), ('bg_light', '#0f0f1a'), ('card_bg', '#1a1a2e'), ('card_shadow', 'rgba(108,99,255,0.15)'), ('icon_bg', 'rgba(108,99,255,0.15)'), ('menu_bg', '#12121f'), ('overlay_color', 'rgba(0, 0, 0, 0.7)');";
+            $conn->query($insert_colors_sql);
+        }
+        $check_text_query = $conn->query("SELECT COUNT(*) FROM sitetext");
+        $text_count = $check_text_query ? $check_text_query->fetch_row()[0] : 0;
+        if ($text_count == 0) {
+            $insert_text_sql = "INSERT INTO sitetext (text_name, text_content) VALUES
+            ('site_title', 'WatchHam');";
+            $conn->query($insert_text_sql);
+        }
+        $check_notices_query = $conn->query("SELECT COUNT(*) FROM notices");
+        $notice_count = $check_notices_query ? $check_notices_query->fetch_row()[0] : 0;
+        if ($notice_count == 0) {
+            $insert_notice_sql = "INSERT INTO notices (notice_title, notice_body) VALUES ('Welcome to WatchHam!', 'Activate your mining rigs daily and collect block rewards. Vault settlements are processed within 24 hours.');";
+            $conn->query($insert_notice_sql);
+        }
     }
-    $check_text_query = $conn->query("SELECT COUNT(*) FROM sitetext");
-    $text_count = $check_text_query ? $check_text_query->fetch_row()[0] : 0;
-    if ($text_count == 0) {
-        $insert_text_sql = "INSERT INTO sitetext (text_name, text_content) VALUES
-        ('site_title', 'WatchHam');";
-        $conn->query($insert_text_sql);
-    }
-    $check_notices_query = $conn->query("SELECT COUNT(*) FROM notices");
-    $notice_count = $check_notices_query ? $check_notices_query->fetch_row()[0] : 0;
-    if ($notice_count == 0) {
-        $insert_notice_sql = "INSERT INTO notices (notice_title, notice_body) VALUES ('Welcome to WatchHam!', 'Complete your daily activities and collect rewards. Payment processed within 24 hours.');";
-        $conn->query($insert_notice_sql);
-    }
-}
-insert_defaults($conn);
+    insert_defaults($conn);
 
-$check_dvid_query = $conn->query("SHOW COLUMNS FROM `users` LIKE 'dvid'");
-if ($check_dvid_query && $check_dvid_query->num_rows == 0) {
-    $add_dvid_sql = "ALTER TABLE users ADD COLUMN dvid VARCHAR(255) UNIQUE NULL DEFAULT NULL";
-    $conn->query($add_dvid_sql);
-}
+    $check_dvid_query = $conn->query("SHOW COLUMNS FROM `users` LIKE 'dvid'");
+    if ($check_dvid_query && $check_dvid_query->num_rows == 0) {
+        $add_dvid_sql = "ALTER TABLE users ADD COLUMN dvid VARCHAR(255) UNIQUE NULL DEFAULT NULL";
+        $conn->query($add_dvid_sql);
+    }
 
-$check_activity_query = $conn->query("SHOW COLUMNS FROM `users` LIKE 'last_activity'");
-if ($check_activity_query && $check_activity_query->num_rows == 0) {
-    $add_activity_sql = "ALTER TABLE users ADD COLUMN last_activity TIMESTAMP NULL DEFAULT NULL";
-    $conn->query($add_activity_sql);
+    $check_activity_query = $conn->query("SHOW COLUMNS FROM `users` LIKE 'last_activity'");
+    if ($check_activity_query && $check_activity_query->num_rows == 0) {
+        $add_activity_sql = "ALTER TABLE users ADD COLUMN last_activity TIMESTAMP NULL DEFAULT NULL";
+        $conn->query($add_activity_sql);
+    }
+
+    @touch($index_mig_flag);
 }
 
 $user_id = '';
@@ -107,13 +113,14 @@ if ($user_id !== '') {
         if ($auto_username === '') $auto_username = null;
 
         $auto_photo_url = null;
+        $tg_ctx = stream_context_create(['http' => ['timeout' => 3, 'ignore_errors' => true]]);
         $get_photo_url = "https://api.telegram.org/bot" . BOT_TOKEN . "/getUserProfilePhotos?user_id=" . urlencode($user_id) . "&limit=1";
-        $photo_resp = @file_get_contents($get_photo_url);
+        $photo_resp = @file_get_contents($get_photo_url, false, $tg_ctx);
         if ($photo_resp) {
             $photo_data = json_decode($photo_resp, true);
             if (!empty($photo_data['ok']) && !empty($photo_data['result']['photos'])) {
                 $file_id = $photo_data['result']['photos'][0][0]['file_id'];
-                $file_resp = @file_get_contents("https://api.telegram.org/bot" . BOT_TOKEN . "/getFile?file_id=" . urlencode($file_id));
+                $file_resp = @file_get_contents("https://api.telegram.org/bot" . BOT_TOKEN . "/getFile?file_id=" . urlencode($file_id), false, $tg_ctx);
                 if ($file_resp) {
                     $file_data = json_decode($file_resp, true);
                     if (!empty($file_data['ok'])) {
@@ -123,7 +130,7 @@ if ($user_id !== '') {
             }
         }
 
-        $bot_me_resp = @file_get_contents("https://api.telegram.org/bot" . BOT_TOKEN . "/getMe");
+        $bot_me_resp = @file_get_contents("https://api.telegram.org/bot" . BOT_TOKEN . "/getMe", false, $tg_ctx);
         $bot_me_data = $bot_me_resp ? json_decode($bot_me_resp, true) : null;
         $bot_uname = $bot_me_data['result']['username'] ?? 'bot';
         $auto_ref_link = "https://t.me/{$bot_uname}?start={$user_id}";
@@ -156,24 +163,28 @@ if ($user_data_dvid && $user_data_dvid['dvid'] !== null) {
     $is_allowed = true;
 } else {
     if (isset($_POST['dvid'])) {
-        $device_id = $_POST['dvid'];
-
-        $stmt_check_device = $conn->prepare("SELECT COUNT(*) FROM users WHERE dvid = ?");
-        $stmt_check_device->bind_param('s', $device_id);
-        $stmt_check_device->execute();
-        $stmt_check_device->bind_result($count);
-        $stmt_check_device->fetch();
-        $stmt_check_device->close();
-
-        if ($count > 0) {
-            $message = "⚠️ Sorry! You have already created an account with this device. Please use a different device.";
+        $device_id = substr(preg_replace('/[^a-zA-Z0-9_\-=]/', '', (string)$_POST['dvid']), 0, 128);
+        if ($device_id === '') {
+            $message = "Invalid device signature. Please reopen the app.";
             $is_allowed = false;
         } else {
-            $stmt_update = $conn->prepare("UPDATE users SET dvid = ? WHERE chat_id = ?");
-            $stmt_update->bind_param('ss', $device_id, $user_id);
-            $stmt_update->execute();
-            $stmt_update->close();
-            $is_allowed = true;
+            $stmt_check_device = $conn->prepare("SELECT COUNT(*) FROM users WHERE dvid = ?");
+            $stmt_check_device->bind_param('s', $device_id);
+            $stmt_check_device->execute();
+            $stmt_check_device->bind_result($count);
+            $stmt_check_device->fetch();
+            $stmt_check_device->close();
+
+            if ($count > 0) {
+                $message = "This device is already linked to another miner account.";
+                $is_allowed = false;
+            } else {
+                $stmt_update = $conn->prepare("UPDATE users SET dvid = ? WHERE chat_id = ?");
+                $stmt_update->bind_param('ss', $device_id, $user_id);
+                $stmt_update->execute();
+                $stmt_update->close();
+                $is_allowed = true;
+            }
         }
     }
 }
@@ -193,25 +204,29 @@ if ($is_allowed && !$is_blocked) {
         $stmt->close();
     }
 
-    // ① Today's Points - ad_logs থেকে আজকের earn
+    // Today's Mined Points - cached date column lookup for ad_logs
     $today_pts = 0;
     if ($user_id !== '') {
-        // ad_logs table এর date column খুঁজে বের করো
-        $col_check = $conn->query("SHOW COLUMNS FROM `ad_logs`");
-        $ad_cols = [];
-        if ($col_check) {
-            while ($c = $col_check->fetch_assoc()) {
-                $ad_cols[] = $c['Field'];
-            }
-        }
-
-        // date column আছে কিনা check করো
+        $ad_col_cache = sys_get_temp_dir() . '/watchham_adlogs_datecol.txt';
         $date_col = null;
-        foreach (['created_at', 'log_date', 'date', 'timestamp', 'watched_at', 'earn_date'] as $possible) {
-            if (in_array($possible, $ad_cols)) {
-                $date_col = $possible;
-                break;
+        if (is_file($ad_col_cache)) {
+            $cached = trim((string)@file_get_contents($ad_col_cache));
+            $date_col = ($cached !== '' && $cached !== 'NONE') ? $cached : null;
+        } else {
+            $col_check = $conn->query("SHOW COLUMNS FROM `ad_logs`");
+            $ad_cols = [];
+            if ($col_check) {
+                while ($c = $col_check->fetch_assoc()) {
+                    $ad_cols[] = $c['Field'];
+                }
             }
+            foreach (['created_at', 'log_date', 'date', 'timestamp', 'watched_at', 'earn_date'] as $possible) {
+                if (in_array($possible, $ad_cols)) {
+                    $date_col = $possible;
+                    break;
+                }
+            }
+            @file_put_contents($ad_col_cache, $date_col ?? 'NONE');
         }
 
         if ($date_col !== null) {
@@ -224,7 +239,6 @@ if ($is_allowed && !$is_blocked) {
             $today_pts = $stmt_today->get_result()->fetch_assoc()['pts'] ?? 0;
             $stmt_today->close();
         } else {
-            // date column নেই - শুধু total sum নাও
             $stmt_today = $conn->prepare(
                 "SELECT COALESCE(SUM(amount_earned), 0) as pts FROM ad_logs WHERE chat_id = ?"
             );
@@ -298,11 +312,15 @@ $site_title = $texts['site_title'] ?? 'WatchHam';
 
 
 
-        <script type="text/javascript" src="https://cdn.tgads.space/assets/js/adexium-widget.min.js"></script>
+        <script type="text/javascript" src="https://cdn.tgads.space/assets/js/adexium-widget.min.js" defer></script>
 <script type="text/javascript">
     document.addEventListener('DOMContentLoaded', () => {
-        const adexiumWidget = new AdexiumWidget({wid: 'f8debebf-2e57-452c-be97-3edb449044ac', adFormat: 'interstitial'});
-        adexiumWidget.autoMode();
+        try {
+            if (typeof AdexiumWidget !== 'undefined') {
+                const adexiumWidget = new AdexiumWidget({wid: 'f8debebf-2e57-452c-be97-3edb449044ac', adFormat: 'interstitial'});
+                adexiumWidget.autoMode();
+            }
+        } catch (e) {}
     });
 </script>
 
@@ -484,19 +502,51 @@ a { text-decoration: none; color: inherit; }
 .stat-val { font-family: 'JetBrains Mono', monospace; font-size: 1.1rem; font-weight: 700; color: #fff; margin: 2px 0 1px; }
 .stat-sub { font-size: 0.62rem; color: var(--green); font-weight: 600; }
 
-/* Compact Quick Modules Dock */
+/* Compact Node Command Dock (Redesigned) */
+.node-telemetry-bar {
+    display: flex; align-items: center; justify-content: space-between;
+    background: rgba(0, 245, 212, 0.05); border: 1px solid rgba(0, 245, 212, 0.14);
+    border-radius: 12px; padding: 6px 12px; font-size: 0.66rem; color: var(--muted2);
+}
+.nt-item { display: flex; align-items: center; gap: 5px; font-family: 'JetBrains Mono', monospace; }
+.nt-item strong { color: var(--primary); font-weight: 700; }
+
 .quick-dock {
     display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px;
+    background: rgba(15, 23, 42, 0.72);
+    border: 1px solid rgba(0, 245, 212, 0.18);
+    border-radius: 18px;
+    padding: 8px;
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255,255,255,0.04);
 }
 .qd-item {
-    background: var(--surface); border: 1px solid var(--border);
-    border-radius: 13px; padding: 9px 4px; text-align: center;
-    display: flex; flex-direction: column; align-items: center; gap: 4px;
-    transition: border-color 0.2s, transform 0.15s;
+    position: relative;
+    background: linear-gradient(160deg, rgba(30, 41, 59, 0.65), rgba(15, 23, 42, 0.85));
+    border: 1px solid rgba(148, 163, 184, 0.14);
+    border-radius: 13px; padding: 9px 4px 8px; text-align: center;
+    display: flex; flex-direction: column; align-items: center; gap: 5px;
+    transition: border-color 0.2s, transform 0.15s, background 0.2s;
 }
-.qd-item:hover { border-color: rgba(0,245,212,0.45); transform: translateY(-1px); }
-.qd-item i { font-size: 0.95rem; color: var(--primary); }
-.qd-item span { font-size: 0.66rem; font-weight: 600; color: var(--text); }
+.qd-item:hover, .qd-item:active {
+    border-color: rgba(0, 245, 212, 0.5);
+    background: rgba(0, 245, 212, 0.08);
+    transform: translateY(-2px);
+}
+.qd-icon-ring {
+    width: 32px; height: 32px; border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 0.92rem;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+}
+.qd-item span { font-size: 0.66rem; font-weight: 600; color: var(--text); letter-spacing: 0.2px; }
+.qd-badge {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.5rem; font-weight: 700; letter-spacing: 0.5px;
+    padding: 1px 5px; border-radius: 5px;
+    background: rgba(0, 245, 212, 0.12); color: var(--primary);
+    text-transform: uppercase;
+}
 
 /* Section Label */
 .sec-label {
@@ -655,7 +705,7 @@ a { text-decoration: none; color: inherit; }
     <!-- NETWORK TICKER -->
     <div class="marquee-strip">
         <span class="marquee-tag">MAINNET</span>
-        <marquee behavior="scroll" direction="left">Cloud Mining Pool Active • Boost your hashrate daily & claim block rewards • Vault payouts processed within 24 hours • ডেইলি হ্যাশরেট বুস্ট করুন এবং ব্লক রিওয়ার্ড সংগ্রহ করুন।</marquee>
+        <marquee behavior="scroll" direction="left">Cloud Mining Pool Active &bull; Boost your hashrate daily &amp; validate block rewards &bull; Vault settlements processed within 24 hours &bull; Keep your rigs synced for maximum yield.</marquee>
     </div>
 
     <!-- SCROLL CONTENT -->
@@ -734,23 +784,42 @@ a { text-decoration: none; color: inherit; }
             </div>
         </div>
 
-        <!-- COMPACT QUICK MODULES (Rest in Menu Drawer) -->
+        <!-- LIVE NODE TELEMETRY -->
+        <div class="node-telemetry-bar">
+            <div class="nt-item"><i class="fas fa-cubes" style="color:var(--primary);"></i> Block <strong id="liveBlockHeight">#849,210</strong></div>
+            <div class="nt-item"><i class="fas fa-signal" style="color:var(--green);"></i> Latency <strong>14ms</strong></div>
+            <div class="nt-item"><i class="fas fa-shield-alt" style="color:var(--secondary);"></i> <strong>99.9%</strong> Sync</div>
+        </div>
+
+        <!-- REDESIGNED NODE COMMAND DOCK -->
         <div class="quick-dock">
             <a href="channel.php?user_id=<?php echo htmlspecialchars($user_id); ?>" class="qd-item">
-                <i class="fab fa-telegram-plane" style="color:#38bdf8;"></i>
+                <div class="qd-icon-ring" style="color:#38bdf8;background:rgba(56,189,248,0.12);border-color:rgba(56,189,248,0.25);">
+                    <i class="fab fa-telegram-plane"></i>
+                </div>
                 <span>Pools</span>
+                <div class="qd-badge" style="color:#38bdf8;background:rgba(56,189,248,0.12);">JOIN</div>
             </a>
             <a href="webvisit.php?user_id=<?php echo htmlspecialchars($user_id); ?>" class="qd-item">
-                <i class="fas fa-cubes" style="color:#34d399;"></i>
+                <div class="qd-icon-ring" style="color:#34d399;background:rgba(16,185,129,0.12);border-color:rgba(16,185,129,0.25);">
+                    <i class="fas fa-cubes"></i>
+                </div>
                 <span>Explorer</span>
+                <div class="qd-badge" style="color:#34d399;background:rgba(16,185,129,0.12);">SCAN</div>
             </a>
             <a href="top_users.php?user_id=<?php echo htmlspecialchars($user_id); ?>" class="qd-item">
-                <i class="fas fa-trophy" style="color:#fbbf24;"></i>
+                <div class="qd-icon-ring" style="color:#fbbf24;background:rgba(251,191,36,0.12);border-color:rgba(251,191,36,0.25);">
+                    <i class="fas fa-trophy"></i>
+                </div>
                 <span>Top Miners</span>
+                <div class="qd-badge" style="color:#fbbf24;background:rgba(251,191,36,0.12);">RANK</div>
             </a>
             <a href="history.php?user_id=<?php echo htmlspecialchars($user_id); ?>" class="qd-item">
-                <i class="fas fa-history" style="color:#a78bfa;"></i>
+                <div class="qd-icon-ring" style="color:#a78bfa;background:rgba(167,139,250,0.12);border-color:rgba(167,139,250,0.25);">
+                    <i class="fas fa-history"></i>
+                </div>
                 <span>Logs</span>
+                <div class="qd-badge" style="color:#a78bfa;background:rgba(167,139,250,0.12);">SYNC</div>
             </a>
         </div>
 
@@ -857,7 +926,7 @@ a { text-decoration: none; color: inherit; }
 
 <?php if (!$is_allowed && isset($_POST['dvid']) && !$no_user_id): ?>
 <script>
-    alert("<?php echo htmlspecialchars($message); ?>");
+    alert(<?php echo json_encode($message); ?>);
 </script>
 <?php endif; ?>
 

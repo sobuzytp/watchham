@@ -4,15 +4,16 @@
 // =================================================================
 require_once 'momitagu.php';
 session_start();
+session_write_close();
 require_once '../config.php';
  $conn = require_once '../db.php';
 
  $chat_id = filter_input(INPUT_GET, 'user_id', FILTER_SANITIZE_NUMBER_INT);
 if (!$chat_id) {
-    die("সঠিক ব্যবহারকারী আইডি পাওয়া যায়নি।");
+    die("Valid User ID required.");
 }
 
-// --- লিডারবোর্ডের জন্য ডেটা আনা (Logic Preserved) ---
+// --- Fetch Leaderboard Data ---
  $top_users_sql = "SELECT first_name, chat_id, total_balance, total_referrals
                     FROM users 
                     ORDER BY total_balance DESC 
@@ -23,7 +24,7 @@ if (!$chat_id) {
 
 ?>
 <!DOCTYPE html>
-<html lang="bn">
+<html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">

@@ -1,50 +1,60 @@
 <?php
-// ob_start() সবার আগে — যেকোনো stray output বা warning বাফারে যাবে, JSON নষ্ট হবে না
 ob_start();
 // =================================================================
-// WITHDRAW PAGE (Premium Fintech/Dark Wallet UI)
+// MINING VAULT PAGE (Dark Node Settlement UI)
 // =================================================================
 
-// session আগে start হলে আবার start করব না
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
+session_write_close();
 
 require_once '../config.php';
 $conn = require_once '../db.php';
-// helpers.php include করা হচ্ছে না — requireAuth() এর দরকার নেই withdraw এ
+require_once '../helpers.php';
 
-// Check database connection.
 if (!$conn) {
     die("Error: Database connection failed.");
 }
 
-// --- cURL for secure Telegram notification function ---
+// --- cURL for Telegram notification with strict timeouts ---
 function sendTelegramNotificationWithCurl($chat_id, $message) {
     if (!defined('BOT_TOKEN') || empty(BOT_TOKEN)) return false;
     $bot_token = BOT_TOKEN;
     $url = "https://api.telegram.org/bot{$bot_token}/sendMessage";
     $post_fields = ['chat_id' => $chat_id, 'text' => $message, 'parse_mode' => 'HTML'];
     $ch = curl_init();
-    curl_setopt_array($ch, [CURLOPT_URL => $url, CURLOPT_POST => 1, CURLOPT_POSTFIELDS => http_build_query($post_fields), CURLOPT_RETURNTRANSFER => true, CURLOPT_SSL_VERIFYPEER => false, CURLOPT_SSL_VERIFYHOST => false]);
+    curl_setopt_array($ch, [
+        CURLOPT_URL => $url,
+        CURLOPT_POST => 1,
+        CURLOPT_POSTFIELDS => http_build_query($post_fields),
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_CONNECTTIMEOUT => 2,
+        CURLOPT_TIMEOUT => 3,
+        CURLOPT_SSL_VERIFYPEER => true
+    ]);
     $response = curl_exec($ch);
     curl_close($ch);
     return $response;
 }
 
-// --- Automatic table creation code ---
-$sql_create_limit_table = "CREATE TABLE IF NOT EXISTS `udro_limit` (`id` int(11) NOT NULL AUTO_INCREMENT, `setting_key` varchar(255) NOT NULL, `setting_value` text NOT NULL, PRIMARY KEY (`id`), UNIQUE KEY `setting_key` (`setting_key`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;";
-if (!$conn->query($sql_create_limit_table)) die("Error creating udro_limit table: " . $conn->error);
+// --- One-time table creation guard ---
+$vault_mig_flag = sys_get_temp_dir() . '/watchham_vault_migrated_v1.flag';
+if (!is_file($vault_mig_flag)) {
+    $sql_create_limit_table = "CREATE TABLE IF NOT EXISTS `udro_limit` (`id` int(11) NOT NULL AUTO_INCREMENT, `setting_key` varchar(255) NOT NULL, `setting_value` text NOT NULL, PRIMARY KEY (`id`), UNIQUE KEY `setting_key` (`setting_key`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;";
+    if (!$conn->query($sql_create_limit_table)) die("Error creating udro_limit table: " . $conn->error);
 
-$sql_insert_limit = "INSERT IGNORE INTO `udro_limit` (`setting_key`, `setting_value`) VALUES ('min_withdrawal', '100')";
-if (!$conn->query($sql_insert_limit)) die("Error setting default withdrawal limit: " . $conn->error);
+    $sql_insert_limit = "INSERT IGNORE INTO `udro_limit` (`setting_key`, `setting_value`) VALUES ('min_withdrawal', '100')";
+    if (!$conn->query($sql_insert_limit)) die("Error setting default settlement limit: " . $conn->error);
 
-$sql_create_history_table = "CREATE TABLE IF NOT EXISTS `udro_history` (`id` int(11) NOT NULL AUTO_INCREMENT, `user_id` bigint(20) NOT NULL, `amount` decimal(10,2) NOT NULL, `method` varchar(50) NOT NULL, `account_number` varchar(255) NOT NULL, `status` enum('pending','approved','rejected') NOT NULL DEFAULT 'pending', `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (`id`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;";
-if (!$conn->query($sql_create_history_table)) die("Error creating udro_history table: " . $conn->error);
+    $sql_create_history_table = "CREATE TABLE IF NOT EXISTS `udro_history` (`id` int(11) NOT NULL AUTO_INCREMENT, `user_id` bigint(20) NOT NULL, `amount` decimal(10,2) NOT NULL, `method` varchar(50) NOT NULL, `account_number` varchar(255) NOT NULL, `status` enum('pending','approved','rejected') NOT NULL DEFAULT 'pending', `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (`id`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;";
+    if (!$conn->query($sql_create_history_table)) die("Error creating udro_history table: " . $conn->error);
 
-// --- Create and populate payment_methods table ---
-$sql_create_payment_table = "CREATE TABLE IF NOT EXISTS `payment_methods` (`id` INT AUTO_INCREMENT PRIMARY KEY, `method_name` VARCHAR(50) NOT NULL UNIQUE, `image_url` VARCHAR(255) NOT NULL, `is_active` TINYINT(1) NOT NULL DEFAULT 1, `method_limit` DECIMAL(10,2) NOT NULL DEFAULT 0) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;";
-if (!$conn->query($sql_create_payment_table)) die("Error creating payment_methods table: " . $conn->error);
+    $sql_create_payment_table = "CREATE TABLE IF NOT EXISTS `payment_methods` (`id` INT AUTO_INCREMENT PRIMARY KEY, `method_name` VARCHAR(50) NOT NULL UNIQUE, `image_url` VARCHAR(255) NOT NULL, `is_active` TINYINT(1) NOT NULL DEFAULT 1, `method_limit` DECIMAL(10,2) NOT NULL DEFAULT 0) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;";
+    if (!$conn->query($sql_create_payment_table)) die("Error creating payment_methods table: " . $conn->error);
+
+    @touch($vault_mig_flag);
+}
 
 // --- Fetch Currency from 'LN' Table ---
 $currency = 'BDT';
@@ -68,77 +78,111 @@ if ($stmt_settings) {
     $stmt_settings->close();
 }
 
-// --- Withdrawal request handling ---
+// --- Vault Transfer Request Handling ---
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    // বাফারে থাকা সব কিছু মুছে দাও — clean JSON পাঠাতে হবে
     while (ob_get_level()) ob_end_clean();
     header('Content-Type: application/json');
 
-    $chat_id = intval($_POST['chat_id'] ?? 0);
-
-    if (!$chat_id) {
-        echo json_encode(['success' => false, 'message' => 'Authentication failed. Please reopen the app.']);
-        exit();
+    // Authenticate via JWT Bearer token or Telegram initData
+    $auth_chat_id = 0;
+    $auth_header = $_SERVER['HTTP_AUTHORIZATION'] ?? ($_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? '');
+    if (empty($auth_header) && function_exists('apache_request_headers')) {
+        $hdrs = apache_request_headers();
+        $auth_header = $hdrs['Authorization'] ?? '';
+    }
+    if (preg_match('/Bearer\s+(.+)$/i', $auth_header, $m)) {
+        $auth_chat_id = (int)verifyJwtToken($m[1]);
+    }
+    if (!$auth_chat_id && !empty($_POST['tgInitData'])) {
+        $auth_chat_id = (int)validateTelegramInitData($_POST['tgInitData']);
     }
 
+    $posted_chat_id = intval($_POST['chat_id'] ?? 0);
+    if (!$auth_chat_id || ($posted_chat_id && $posted_chat_id !== $auth_chat_id)) {
+        echo json_encode(['success' => false, 'message' => 'Authentication failed. Please reopen the app from Telegram.']);
+        exit();
+    }
+    $chat_id = $auth_chat_id;
+
     $amount         = filter_input(INPUT_POST, 'amount', FILTER_VALIDATE_FLOAT);
-    $account_number = trim(filter_input(INPUT_POST, 'account_number', FILTER_SANITIZE_STRING));
-    $method         = trim(filter_input(INPUT_POST, 'method', FILTER_SANITIZE_STRING));
+    $account_number = trim(strip_tags($_POST['account_number'] ?? ''));
+    $method         = trim(strip_tags($_POST['method'] ?? ''));
 
     $response = ['success' => false, 'message' => ''];
 
-    if (!$amount || !$account_number || !$method) {
-        $response['message'] = 'Please fill all required fields.';
+    if (!$amount || $amount <= 0 || $account_number === '' || $method === '') {
+        $response['message'] = 'Please fill all required fields with a valid amount.';
     } else {
         $current_method_limit = $global_min_limit;
 
-        $stmt_limit = $conn->prepare("SELECT method_limit FROM payment_methods WHERE method_name = ? LIMIT 1");
+        $stmt_limit = $conn->prepare("SELECT method_limit FROM payment_methods WHERE method_name = ? AND is_active = 1 LIMIT 1");
         $stmt_limit->bind_param('s', $method);
         $stmt_limit->execute();
         $res_limit = $stmt_limit->get_result()->fetch_assoc();
         $stmt_limit->close();
 
-        if ($res_limit && $res_limit['method_limit'] > 0) {
+        if (!$res_limit) {
+            $response['message'] = 'Selected settlement network is currently unavailable.';
+            echo json_encode($response);
+            exit();
+        }
+
+        if ($res_limit['method_limit'] > 0) {
             $current_method_limit = (float)$res_limit['method_limit'];
         }
 
         if ($amount < $current_method_limit) {
-            $response['message'] = 'Minimum withdrawal for ' . htmlspecialchars($method) . ' is ' . $current_method_limit . ' ' . $currency . '.';
+            $response['message'] = 'Minimum settlement for ' . htmlspecialchars($method) . ' is ' . $current_method_limit . ' ' . $currency . '.';
         } else {
-            $stmt_check = $conn->prepare("SELECT total_balance FROM users WHERE chat_id = ?");
-            $stmt_check->bind_param('i', $chat_id);
-            $stmt_check->execute();
-            $user_balance_check = $stmt_check->get_result()->fetch_assoc();
-            $current_total_balance = $user_balance_check['total_balance'] ?? 0;
-            $stmt_check->close();
+            $conn->begin_transaction();
+            try {
+                $stmt_check = $conn->prepare("SELECT total_balance FROM users WHERE chat_id = ? FOR UPDATE");
+                $stmt_check->bind_param('i', $chat_id);
+                $stmt_check->execute();
+                $user_balance_check = $stmt_check->get_result()->fetch_assoc();
+                $current_total_balance = (float)($user_balance_check['total_balance'] ?? 0);
+                $stmt_check->close();
 
-            if ($current_total_balance >= $amount) {
-                $stmt = $conn->prepare("INSERT INTO udro_history (user_id, amount, method, account_number) VALUES (?, ?, ?, ?)");
-                $stmt->bind_param('idss', $chat_id, $amount, $method, $account_number);
-                if ($stmt->execute()) {
+                if ($current_total_balance >= $amount) {
+                    $stmt = $conn->prepare("INSERT INTO udro_history (user_id, amount, method, account_number) VALUES (?, ?, ?, ?)");
+                    $stmt->bind_param('idss', $chat_id, $amount, $method, $account_number);
+                    if (!$stmt->execute()) {
+                        throw new Exception('Database insert error');
+                    }
+                    $stmt->close();
+
                     $new_balance = $current_total_balance - $amount;
                     $stmt_update = $conn->prepare("UPDATE users SET total_balance = ? WHERE chat_id = ?");
                     $stmt_update->bind_param('di', $new_balance, $chat_id);
-                    $stmt_update->execute();
+                    if (!$stmt_update->execute()) {
+                        throw new Exception('Database update error');
+                    }
                     $stmt_update->close();
 
-                    $response['success'] = true;
-                    $response['message'] = 'Your withdrawal request has been submitted successfully!';
+                    $conn->commit();
 
-                    // json আগে পাঠাও, তারপর telegram notification
+                    $response['success'] = true;
+                    $response['message'] = 'Your vault settlement request has been queued successfully!';
                     $json_out = json_encode($response);
-                    $notification_msg_success = "✅ Your withdrawal request of " . number_format($amount, 2) . " " . $currency . " via " . $method . " has been submitted successfully!";
-                    @sendTelegramNotificationWithCurl($chat_id, $notification_msg_success);
+
                     echo $json_out;
+                    if (function_exists('fastcgi_finish_request')) {
+                        fastcgi_finish_request();
+                    } else {
+                        @ob_flush();
+                        @flush();
+                    }
+
+                    $notification_msg_success = "✅ Your vault settlement of " . number_format($amount, 2) . " " . $currency . " via " . htmlspecialchars($method) . " has been queued!";
+                    @sendTelegramNotificationWithCurl($chat_id, $notification_msg_success);
                     exit();
                 } else {
-                    $response['message'] = 'Database error. Please try again.';
+                    $conn->rollback();
+                    $response['message'] = 'Insufficient mined balance for this settlement.';
                 }
-                $stmt->close();
-            } else {
-                $response['message'] = 'You do not have enough balance to withdraw this amount.';
-                $notification_msg_fail = "❌ You do not have enough balance in your account.\n\nPlease earn by completing tasks and then withdraw.";
-                sendTelegramNotificationWithCurl($chat_id, $notification_msg_fail);
+            } catch (Exception $ex) {
+                $conn->rollback();
+                $response['message'] = 'Database error. Please try again.';
             }
         }
     }
@@ -182,25 +226,29 @@ if ($result_methods) {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <title>Withdraw Funds</title>
+    <title>Mining Vault</title>
 
-    <!-- ✅ Telegram WebApp script - সবার আগে load হতে হবে -->
+    <!-- Telegram WebApp script -->
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
 
-    <script type="text/javascript" src="https://cdn.tgads.space/assets/js/adexium-widget.min.js"></script>
+    <script type="text/javascript" src="https://cdn.tgads.space/assets/js/adexium-widget.min.js" defer></script>
     <script type="text/javascript">
         document.addEventListener('DOMContentLoaded', () => {
-            const adexiumWidget = new AdexiumWidget({wid: 'f8debebf-2e57-452c-be97-3edb449044ac', adFormat: 'interstitial'});
-            adexiumWidget.autoMode();
+            try {
+                if (typeof AdexiumWidget !== 'undefined') {
+                    const adexiumWidget = new AdexiumWidget({wid: 'f8debebf-2e57-452c-be97-3edb449044ac', adFormat: 'interstitial'});
+                    adexiumWidget.autoMode();
+                }
+            } catch (e) {}
         });
     </script>
 
-    <!-- ✅ auth-client.js - JWT token manage করে, apiCall() এর জন্য দরকার -->
-    <script src="assets/auth-client.js"></script>
+    <!-- auth-client.js manages JWT token for apiCall() -->
+    <script src="assets/auth-client.js" defer></script>
 
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"/>
 
@@ -420,20 +468,20 @@ if ($result_methods) {
         <a href="index.php?user_id=<?php echo $chat_id; ?>" class="back-btn">
             <i class="fas fa-arrow-left"></i>
         </a>
-        <div class="header-title">Wallet</div>
+        <div class="header-title">Mining Vault</div>
         <div style="width: 44px;"></div>
     </div>
 
-    <!-- Premium Wallet Card -->
+    <!-- Vault Card -->
     <div class="wallet-card">
         <div class="wallet-top">
             <div>
-                <div class="balance-label">Total Balance</div>
+                <div class="balance-label">Mined Token Balance</div>
                 <div class="balance-amount">
                     <?php echo number_format($total_balance, 2); ?> <span class="currency-symbol"><?php echo $currency; ?></span>
                 </div>
             </div>
-            <div class="chip-icon"><i class="fab fa-cc-visa"></i></div>
+            <div class="chip-icon"><i class="fas fa-vault"></i></div>
         </div>
     </div>
 
@@ -441,23 +489,23 @@ if ($result_methods) {
         <div class="form-section">
             <!-- Amount -->
             <div class="form-group">
-                <label>Withdraw Amount</label>
+                <label>Settlement Amount</label>
                 <input type="number" id="amount" name="amount" class="dark-input" placeholder="0.00" step="0.01" required>
-                <div style="font-size: 0.75rem; color: var(--text-secondary); margin-top: 5px;" id="minAmountText">Select method</div>
+                <div style="font-size: 0.75rem; color: var(--text-secondary); margin-top: 5px;" id="minAmountText">Select settlement network</div>
             </div>
 
             <!-- Account -->
             <div class="form-group">
-                <label>Payment Details</label>
-                <input type="text" id="account_number" name="account_number" class="dark-input" placeholder="Account / UID / Number" required>
+                <label>Destination Address / Account</label>
+                <input type="text" id="account_number" name="account_number" class="dark-input" placeholder="Wallet Address / UID / Account" required>
             </div>
 
             <!-- Methods -->
             <div class="form-group">
-                <label>Withdrawal Method</label>
+                <label>Settlement Network</label>
                 <div class="methods-grid">
                     <?php if (empty($payment_methods_from_db)): ?>
-                        <div style="color:var(--text-secondary); grid-column: span 2; text-align:center; padding:10px;">No methods available.</div>
+                        <div style="color:var(--text-secondary); grid-column: span 2; text-align:center; padding:10px;">No networks available.</div>
                     <?php else: ?>
                         <?php foreach ($payment_methods_from_db as $method):
                             $thisLimit = ($method['method_limit'] > 0) ? $method['method_limit'] : $global_min_limit;
@@ -475,14 +523,13 @@ if ($result_methods) {
                 </div>
             </div>
 
-            <!-- ✅ FIX: chat_id hidden field - এটি POST এ যাবে, requireAuth() এর বদলে এটি use হবে -->
             <input type="hidden" name="chat_id" value="<?php echo $chat_id; ?>">
-            <button type="submit" id="submitBtn" class="btn-submit">Redeem Funds</button>
+            <button type="submit" id="submitBtn" class="btn-submit">Transfer to Vault</button>
         </div>
     </form>
 
     <!-- History -->
-    <div class="history-title">Recent Transactions</div>
+    <div class="history-title">Settlement Logs</div>
     <div>
         <?php if (!empty($history)): ?>
             <?php foreach ($history as $item): ?>
@@ -516,7 +563,7 @@ if ($result_methods) {
         tg.setBackgroundColor('#0b0b14');
     }
 
-    // ✅ Safe alert/confirm - Telegram WebApp এর বাইরেও কাজ করবে
+    // Safe alert/confirm fallback outside Telegram WebApp
     function safeAlert(msg, cb) {
         if (tg && tg.showAlert) {
             tg.showAlert(msg, cb);
@@ -542,11 +589,11 @@ if ($result_methods) {
 
     let currentMinWithdraw = <?php echo $global_min_limit; ?>;
 
-    // Method selection → update min limit text
+    // Network selection -> update min limit text
     document.querySelectorAll('input[name="method"]').forEach(input => {
         input.addEventListener('change', function () {
             currentMinWithdraw = parseFloat(this.getAttribute('data-limit'));
-            minAmountText.textContent = `Minimum withdrawal for ${this.value}: ${currentMinWithdraw} ${currency}`;
+            minAmountText.textContent = `Minimum settlement for ${this.value}: ${currentMinWithdraw} ${currency}`;
             minAmountText.style.color = 'var(--accent-color)';
         });
     });
@@ -559,25 +606,25 @@ if ($result_methods) {
         const totalBalance = <?php echo $total_balance; ?>;
 
         if (!form.querySelector('input[name="method"]:checked')) {
-            safeAlert("Please select a payment method.");
+            safeAlert("Please select a settlement network.");
             return;
         }
         if (isNaN(amount) || amount < currentMinWithdraw) {
-            safeAlert(`Minimum withdrawal is ${currentMinWithdraw} ${currency}.`);
+            safeAlert(`Minimum settlement is ${currentMinWithdraw} ${currency}.`);
             return;
         }
         if (amount > totalBalance) {
-            safeAlert("Insufficient balance.");
+            safeAlert("Insufficient mined balance.");
             return;
         }
         if (!form.account_number.value.trim()) {
-            safeAlert("Please enter account details.");
+            safeAlert("Please enter destination address or account.");
             return;
         }
 
         const selectedMethod = form.querySelector('input[name="method"]:checked').value;
 
-        safeConfirm(`Confirm withdrawal of ${amount} ${currency} via ${selectedMethod}?`, async (isConfirmed) => {
+        safeConfirm(`Confirm vault transfer of ${amount} ${currency} via ${selectedMethod}?`, async (isConfirmed) => {
             if (!isConfirmed) return;
 
             submitBtn.disabled    = true;
@@ -585,8 +632,12 @@ if ($result_methods) {
 
             try {
                 const formData = new FormData(form);
+                if (tg && tg.initData) {
+                    formData.append('tgInitData', tg.initData);
+                }
 
-                const response = await fetch(window.location.href, {
+                const fetcher = window.apiCall ? window.apiCall : fetch;
+                const response = await fetcher(window.location.href, {
                     method: 'POST',
                     body: formData
                 });
@@ -594,18 +645,15 @@ if ($result_methods) {
                 const text = await response.text();
                 let result;
                 try {
-                    // trim() করে parse — extra whitespace/newline সমস্যা দূর করে
                     result = JSON.parse(text.trim());
                 } catch (e) {
                     console.error('Non-JSON response:', text);
-                    // যদি parse fail হয় কিন্তু withdraw আসলে হয়ে গেছে
-                    // (bot SMS গেছে মানে success হয়েছে) — reload করে দেখাও
                     if (text.includes('"success":true')) {
-                        safeAlert('Withdrawal submitted successfully!', () => {
+                        safeAlert('Vault settlement queued successfully!', () => {
                             window.location.reload();
                         });
                     } else {
-                        safeAlert('Request sent. Please check your transaction history.');
+                        safeAlert('Request sent. Please check your settlement logs.');
                         setTimeout(() => window.location.reload(), 2000);
                     }
                     return;
@@ -618,12 +666,12 @@ if ($result_methods) {
                 } else {
                     safeAlert(result.message);
                     submitBtn.disabled    = false;
-                    submitBtn.textContent = 'Redeem Funds';
+                    submitBtn.textContent = 'Transfer to Vault';
                 }
             } catch (error) {
                 safeAlert('Network error. Please try again.');
                 submitBtn.disabled    = false;
-                submitBtn.textContent = 'Redeem Funds';
+                submitBtn.textContent = 'Transfer to Vault';
             }
         });
     });

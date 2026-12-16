@@ -1,27 +1,26 @@
 <?php
-// ফাইল: db.php (স্বয়ংক্রিয় টেবিল ও কলাম তৈরি সহ)
+// File: db.php (with one-time auto-migration guard)
 require_once 'config.php';
 
-// ডাটাবেস কানেকশন তৈরি
+// Create database connection
 $conn = new mysqli(DB_HOST, DB_USER, DB_PASS, DB_NAME);
 
-// কানেকশন চেক
+// Check connection
 if ($conn->connect_error) {
-    die("ডাটাবেস কানেকশন ব্যর্থ: " . $conn->connect_error);
+    die("Database connection failed: " . $conn->connect_error);
 }
 
-// বাংলা ও ইমোজি সাপোর্টের জন্য UTF-8 সেট করা
+// Set UTF-8 charset for full Unicode/emoji support
 $conn->set_charset("utf8mb4");
 
-
-// --- স্বয়ংক্রিয় ডাটাবেস মাইগ্রেশন শুরু ---
-
-function run_migration($conn, $sql, $message) {
-    if (!$conn->query($sql)) {
-        // যদি কোয়েরি চালাতে সমস্যা হয়, তাহলে এরর দেখাবে
-        die("মাইগ্রেশন ব্যর্থ: {$message} - এরর: " . $conn->error);
+// --- One-time Automatic Database Migration ---
+$migration_flag = sys_get_temp_dir() . '/watchham_db_migrated_v1.flag';
+if (!is_file($migration_flag)) {
+    function run_migration($conn, $sql, $message) {
+        if (!$conn->query($sql)) {
+            die("Migration failed ({$message}): " . $conn->error);
+        }
     }
-}
 
 // ১. 'users' টেবিল চেক ও তৈরি করা
 $usersTableSQL = "
@@ -132,11 +131,10 @@ CREATE TABLE IF NOT EXISTS `ad_sessions` (
   KEY `idx_user_status` (`user_id`, `status`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 ";
-run_migration($conn, $adSessionsTableSQL, "'ad_sessions' টেবিল তৈরি");
+run_migration($conn, $adSessionsTableSQL, "create ad_sessions table");
+@touch($migration_flag);
+}
+// --- End Automatic Database Migration ---
 
-// --- স্বয়ংক্রিয় ডাটাবেস মাইগ্রেশন শেষ ---
-
-
-// এই ফাইলটি $conn ভ্যারিয়েবলটি রিটার্ন করবে যাতে অন্য ফাইলগুলো এটি ব্যবহার করতে পারে
 return $conn;
 ?>
