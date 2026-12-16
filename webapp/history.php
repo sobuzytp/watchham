@@ -100,7 +100,7 @@ if ($stmt) {
             display: flex;
             justify-content: center;
             padding: 20px;
-            padding-bottom: 40px;
+            padding-bottom: 96px;
             color: var(--text-primary);
         }
 
@@ -313,5 +313,6 @@ if ($stmt) {
         tg.setBackgroundColor('#0b0b14');
     }
 </script>
+<?php $active_nav = ''; $user_id = $chat_id ?? 0; include 'includes/mine_nav.php'; ?>
 </body>
 </html>

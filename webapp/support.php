@@ -420,5 +420,6 @@ if ($result && $result->num_rows > 0) {
         }
     }
 </script>
+<?php $active_nav = ''; $user_id = $chat_id ?? 0; include 'includes/mine_nav.php'; ?>
 </body>
 </html>

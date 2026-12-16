@@ -172,7 +172,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             display: flex;
             justify-content: center;
             padding: 20px;
-            padding-bottom: 40px;
+            padding-bottom: 96px;
             color: var(--text-primary);
         }
 
@@ -602,5 +602,6 @@ function claimReward(id, btn) {
     });
 }
 </script>
+<?php $active_nav = ''; include 'includes/mine_nav.php'; ?>
 </body>
 </html>

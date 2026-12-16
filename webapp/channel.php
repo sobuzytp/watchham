@@ -224,7 +224,7 @@ if ($completed_tasks_query) {
             display: flex;
             justify-content: center;
             padding: 20px;
-            padding-bottom: 40px;
+            padding-bottom: 96px;
             color: var(--text-primary);
         }
 
@@ -544,6 +544,7 @@ if ($completed_tasks_query) {
         }
     }
 </script>
+<?php $active_nav = ''; $user_id = $chat_id ?? ($user_id ?? 0); include 'includes/mine_nav.php'; ?>
 </body>
 </html>
 <?php

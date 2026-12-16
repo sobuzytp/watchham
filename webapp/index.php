@@ -372,8 +372,8 @@ a { text-decoration: none; color: inherit; }
 /* Drawer */
 .drawer {
     position: fixed; top: 0; right: 0; width: 0; height: 100%;
-    background: rgba(8, 13, 26, 0.98); backdrop-filter: blur(18px);
-    z-index: 2000; overflow-x: hidden; transition: width 0.28s ease;
+    background: #080d1a;
+    z-index: 2000; overflow-x: hidden; transition: width 0.24s ease;
     border-left: 1px solid var(--border);
 }
 .drawer-inner { padding: 22px 18px; width: 260px; }
@@ -391,7 +391,7 @@ a { text-decoration: none; color: inherit; }
 /* Topbar */
 .topbar {
     display: flex; align-items: center; justify-content: space-between;
-    padding: 14px 16px; background: rgba(6, 9, 19, 0.85); backdrop-filter: blur(14px);
+    padding: 14px 16px; background: rgba(6, 9, 19, 0.96);
     border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 40;
 }
 .tb-left { display: flex; align-items: center; gap: 10px; }
@@ -826,28 +826,7 @@ a { text-decoration: none; color: inherit; }
     </div><!-- /scroll-area -->
 
     <!-- BOTTOM NAV -->
-    <nav class="mine-bottom-nav">
-        <div class="mine-bnav-item active">
-            <i class="fas fa-microchip"></i>
-            <span>Mine</span>
-        </div>
-        <a href="job1.php?user_id=<?php echo htmlspecialchars($user_id); ?>" class="mine-bnav-item">
-            <i class="fas fa-server"></i>
-            <span>Rigs</span>
-        </a>
-        <a href="refer.php?user_id=<?php echo htmlspecialchars($user_id); ?>" class="mine-bnav-fab">
-            <div class="mine-bnav-fab-btn"><i class="fas fa-bolt"></i></div>
-            <div class="mine-bnav-fab-label">Squad</div>
-        </a>
-        <a href="withdraw.php?user_id=<?php echo htmlspecialchars($user_id); ?>" class="mine-bnav-item">
-            <i class="fas fa-wallet"></i>
-            <span>Vault</span>
-        </a>
-        <a href="profile.php?user_id=<?php echo htmlspecialchars($user_id); ?>" class="mine-bnav-item">
-            <i class="fas fa-user-astronaut"></i>
-            <span>Miner</span>
-        </a>
-    </nav>
+    <?php $active_nav = 'mine'; include 'includes/mine_nav.php'; ?>
 
 </div><!-- /app -->
 

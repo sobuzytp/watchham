@@ -254,16 +254,16 @@ if ($result_methods) {
 
     <style>
         :root {
-            --bg-dark: #0b0b14;
-            --bg-card: rgba(255, 255, 255, 0.03);
-            --bg-card-hover: rgba(255, 255, 255, 0.06);
-            --border-color: rgba(255, 255, 255, 0.08);
-            --text-primary: #ffffff;
-            --text-secondary: #8b8b99;
-            --accent-color: #f44336;
-            --accent-glow: rgba(244, 67, 54, 0.4);
-            --font-heading: 'Syne', sans-serif;
-            --font-body: 'DM Sans', sans-serif;
+            --bg-dark: #060913;
+            --bg-card: rgba(15, 23, 42, 0.9);
+            --bg-card-hover: rgba(30, 41, 59, 0.9);
+            --border-color: rgba(0, 245, 212, 0.16);
+            --text-primary: #f1f5f9;
+            --text-secondary: #94a3b8;
+            --accent-color: #00f5d4;
+            --accent-glow: rgba(0, 245, 212, 0.3);
+            --font-heading: 'Space Grotesk', sans-serif;
+            --font-body: 'Space Grotesk', sans-serif;
         }
 
         * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -271,14 +271,10 @@ if ($result_methods) {
         body {
             font-family: var(--font-body);
             background-color: var(--bg-dark);
-            background-image:
-                radial-gradient(circle at 0% 0%, rgba(244, 67, 54, 0.15) 0%, transparent 50%),
-                radial-gradient(circle at 100% 100%, rgba(79, 70, 229, 0.1) 0%, transparent 50%);
             min-height: 100vh;
             display: flex;
             justify-content: center;
-            padding: 20px;
-            padding-bottom: 40px;
+            padding: 16px 16px 96px;
             color: var(--text-primary);
         }
 
@@ -404,15 +400,15 @@ if ($result_methods) {
 
         .btn-submit {
             width: 100%;
-            background: var(--accent-color);
-            color: white;
+            background: linear-gradient(135deg, #00f5d4, #0ea5e9);
+            color: #04111a;
             border: none;
-            padding: 16px;
+            padding: 15px;
             border-radius: 12px;
-            font-size: 1rem;
+            font-size: 0.95rem;
             font-weight: 700;
             cursor: pointer;
-            box-shadow: 0 4px 20px rgba(244, 67, 54, 0.3);
+            box-shadow: 0 6px 20px rgba(0, 245, 212, 0.25);
             transition: 0.2s;
             margin-top: 10px;
         }
@@ -552,6 +548,8 @@ if ($result_methods) {
         <?php endif; ?>
     </div>
 </div>
+
+<?php $active_nav = 'vault'; include 'includes/mine_nav.php'; ?>
 
 <script>
     // ✅ Telegram WebApp init

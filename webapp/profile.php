@@ -50,47 +50,26 @@ if (!$user) {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <title>User Profile</title>
-    
-    <!-- Premium Fonts: Syne + DM Sans -->
+    <title>Miner Profile</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
-    
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
-    
-    
-    
-    
-    
-    <script type="text/javascript" src="https://cdn.tgads.space/assets/js/adexium-widget.min.js"></script>
-<script type="text/javascript">
-    document.addEventListener('DOMContentLoaded', () => {
-        const adexiumWidget = new AdexiumWidget({wid: 'f8debebf-2e57-452c-be97-3edb449044ac', adFormat: 'interstitial'});
-        adexiumWidget.autoMode();
-    });
-</script>
-    
-    
-    
-    
-    
-    
-    <script src="assets/auth-client.js"></script>
+    <script src="assets/auth-client.js" defer></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"/>
     <style>
-        /* --- Dark Theme Variables --- */
+        /* --- Unified Mining Dark Theme --- */
         :root {
-            --bg-dark: #0b0b14;
-            --bg-card: rgba(255, 255, 255, 0.03);
-            --bg-card-hover: rgba(255, 255, 255, 0.07);
-            --border-color: rgba(255, 255, 255, 0.08);
-            --text-primary: #ffffff;
-            --text-secondary: #9ca3af;
-            --accent-color: #f44336;
-            --accent-gradient: linear-gradient(135deg, #f44336, #d32f2f);
-            --font-heading: 'Syne', sans-serif;
-            --font-body: 'DM Sans', sans-serif;
+            --bg-dark: #060913;
+            --bg-card: rgba(15, 23, 42, 0.9);
+            --bg-card-hover: rgba(30, 41, 59, 0.9);
+            --border-color: rgba(0, 245, 212, 0.16);
+            --text-primary: #f1f5f9;
+            --text-secondary: #94a3b8;
+            --accent-color: #00f5d4;
+            --accent-gradient: linear-gradient(135deg, #00f5d4, #0ea5e9);
+            --font-heading: 'Space Grotesk', sans-serif;
+            --font-body: 'Space Grotesk', sans-serif;
         }
 
         * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -98,27 +77,21 @@ if (!$user) {
         body {
             font-family: var(--font-body);
             background-color: var(--bg-dark);
-            /* Ambient Glow Blobs */
-            background-image: 
-                radial-gradient(circle at 0% 0%, rgba(244, 67, 54, 0.15) 0%, transparent 40%),
-                radial-gradient(circle at 100% 100%, rgba(79, 70, 229, 0.15) 0%, transparent 40%);
             min-height: 100vh;
             display: flex;
             justify-content: center;
-            align-items: center; /* Center vertically */
-            padding: 20px;
+            align-items: flex-start;
+            padding: 14px 14px 96px;
             color: var(--text-primary);
         }
 
         /* --- App Container --- */
         .app-wrapper {
             width: 100%;
-            max-width: 450px;
-            background: rgba(11, 11, 20, 0.5); /* Semi-transparent wrapper */
-            backdrop-filter: blur(10px);
-            -webkit-backdrop-filter: blur(10px);
+            max-width: 480px;
+            background: rgba(15, 23, 42, 0.72);
             border: 1px solid var(--border-color);
-            border-radius: 30px;
+            border-radius: 24px;
             min-height: auto;
             overflow: hidden;
             display: flex;
@@ -318,8 +291,8 @@ if (!$user) {
         }
 
         .stat-value.balance {
-            color: #f44336;
-            text-shadow: 0 0 15px rgba(244, 67, 54, 0.3);
+            color: #00f5d4;
+            text-shadow: 0 0 15px rgba(0, 245, 212, 0.25);
         }
 
     </style>
@@ -332,8 +305,7 @@ if (!$user) {
         <a href="index.php?user_id=<?php echo $chat_id; ?>" class="back-btn">
             <i class="fas fa-arrow-left"></i>
         </a>
-        <div class="header-title">My Profile</div>
-        <!-- Right placeholder -->
+        <div class="header-title">Miner Profile</div>
         <div style="width: 44px;"></div>
     </div>
 
@@ -351,10 +323,10 @@ if (!$user) {
         <!-- Balance -->
         <div class="stat-card">
             <div class="stat-icon wallet">
-                <i class="fas fa-wallet"></i>
+                <i class="fas fa-coins"></i>
             </div>
             <div class="stat-details">
-                <div class="stat-label">Total Balance</div>
+                <div class="stat-label">Mined Balance</div>
                 <div class="stat-value balance"><?php echo $total_balance . ' ' . $currency; ?></div>
             </div>
         </div>
@@ -365,7 +337,7 @@ if (!$user) {
                 <i class="fas fa-fingerprint"></i>
             </div>
             <div class="stat-details">
-                <div class="stat-label">User ID</div>
+                <div class="stat-label">Miner ID</div>
                 <div class="stat-value"><?php echo $user_id_display; ?></div>
             </div>
         </div>
@@ -376,7 +348,7 @@ if (!$user) {
                 <i class="fas fa-id-card"></i>
             </div>
             <div class="stat-details">
-                <div class="stat-label">Chat ID</div>
+                <div class="stat-label">Node Chat ID</div>
                 <div class="stat-value"><?php echo $chat_id; ?></div>
             </div>
         </div>
@@ -387,21 +359,22 @@ if (!$user) {
                 <i class="fas fa-bolt"></i>
             </div>
             <div class="stat-details">
-                <div class="stat-label">Status</div>
-                <div class="stat-value" style="color: #f39c12;">Active</div>
+                <div class="stat-label">Rig Status</div>
+                <div class="stat-value" style="color: #00f5d4;">ONLINE</div>
             </div>
         </div>
     </div>
 </div>
+
+<?php $active_nav = 'miner'; include 'includes/mine_nav.php'; ?>
     
 <script>
-    const tg = window.Telegram.WebApp;
+    const tg = window.Telegram?.WebApp;
     if(tg) {
         tg.ready();
         tg.expand();
-        // Dark Theme Match
-        tg.setHeaderColor('#0b0b14'); 
-        tg.setBackgroundColor('#0b0b14');
+        tg.setHeaderColor('#060913'); 
+        tg.setBackgroundColor('#060913');
     }
 </script>
 </body>

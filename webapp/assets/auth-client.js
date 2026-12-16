@@ -14,8 +14,8 @@ class TelegramAuth {
       return;
     }
 
-    if (attempt < 15) {
-      setTimeout(() => this._waitForTelegram(attempt + 1), 200);
+    if (attempt < 5) {
+      setTimeout(() => this._waitForTelegram(attempt + 1), 100);
       return;
     }
 

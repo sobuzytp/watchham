@@ -486,43 +486,30 @@ $any_locked = $need_click_lock || $is_locked;
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <title>Mining Rigs &amp; Hashrate</title>
+    <title>Mining Rig Farm</title>
     <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="assets/mining-theme.css">
-
-    <script src="https://richinfo.co/richpartners/telegram/js/tg-ob.js" defer></script>
-    <script>
-        document.addEventListener('DOMContentLoaded', () => {
-            try {
-                if (typeof TelegramAdsController !== 'undefined') {
-                    window.TelegramAdsController = new TelegramAdsController();
-                    window.TelegramAdsController.initialize({ pubId: "983524", appId: "7259" });
-                }
-            } catch (e) {}
-        });
-    </script>
-
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"/>
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
     <script src="assets/auth-client.js" defer></script>
 
     <?php if ($net_m['status']   == 'on'): ?>
-    <script src="//libtl.com/sdk.js" data-zone="<?= $net_m['ad_id'] ?>" data-sdk="show_<?= $net_m['ad_id'] ?>"></script>
+    <script async src="//libtl.com/sdk.js" data-zone="<?= $net_m['ad_id'] ?>" data-sdk="show_<?= $net_m['ad_id'] ?>"></script>
     <?php endif; ?>
     <?php if ($net_g['status']   == 'on'): ?>
-    <script src="https://ad.gigapub.tech/script?id=<?= $net_g['ad_id'] ?>"></script>
+    <script async src="https://ad.gigapub.tech/script?id=<?= $net_g['ad_id'] ?>"></script>
     <?php endif; ?>
     <?php if ($net_a['status']   == 'on'): ?>
-    <script src="https://adexora.com/cdn/ads.js?id=<?= $net_a['ad_id'] ?>"></script>
+    <script async src="https://adexora.com/cdn/ads.js?id=<?= $net_a['ad_id'] ?>"></script>
     <?php endif; ?>
     <?php if ($net_o['status']   == 'on'): ?>
-    <script src="https://js.onclckvd.com/in-stream-ad-admanager/tma.js"></script>
+    <script async src="https://js.onclckvd.com/in-stream-ad-admanager/tma.js"></script>
     <?php endif; ?>
     <?php if ($net_ads['status'] == 'on'): ?>
-    <script src="https://sad.adsgram.ai/js/sad.min.js"></script>
+    <script async src="https://sad.adsgram.ai/js/sad.min.js"></script>
     <?php endif; ?>
     <?php if ($net_rich['status'] == 'on'): ?>
-    <script src="https://richinfo.co/richpartners/telegram/js/tg-ob.js"></script>
+    <script async src="https://richinfo.co/richpartners/telegram/js/tg-ob.js"></script>
     <?php endif; ?>
 
     <style>
@@ -530,11 +517,10 @@ $any_locked = $need_click_lock || $is_locked;
             --primary:   #00f5d4;
             --secondary: #38bdf8;
             --bg:        #060913;
-            --surface:   rgba(15, 23, 42, 0.88);
-            --surface2:  rgba(30, 41, 59, 0.78);
-            --surface3:  rgba(51, 65, 85, 0.85);
+            --surface:   rgba(15, 23, 42, 0.92);
+            --surface2:  rgba(30, 41, 59, 0.85);
             --border:    rgba(0, 245, 212, 0.16);
-            --border2:   rgba(0, 245, 212, 0.28);
+            --border2:   rgba(0, 245, 212, 0.30);
             --text:      #f1f5f9;
             --muted:     #64748b;
             --muted2:    #94a3b8;
@@ -546,211 +532,184 @@ $any_locked = $need_click_lock || $is_locked;
         * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
         body { font-family:'Space Grotesk',sans-serif; background:var(--bg); color:var(--text); min-height:100vh; padding-bottom:96px; overflow-x:hidden; max-width:480px; margin:0 auto; }
 
-        .ambient-blob { position:fixed; border-radius:50%; filter:blur(80px); z-index:-1; opacity:.18; animation:float 10s infinite alternate; pointer-events:none; }
-        .blob-1 { top:-10%; left:-10%; width:300px; height:300px; background:var(--primary); }
-        .blob-2 { bottom:20%; right:-10%; width:250px; height:250px; background:#06b6d4; animation-duration:14s; }
-        @keyframes float { 0%{transform:translate(0,0)} 100%{transform:translate(30px,50px)} }
+        .farm-header { display:flex; align-items:center; justify-content:space-between; padding:14px 16px; background:rgba(6,9,19,0.96); border-bottom:1px solid var(--border); position:sticky; top:0; z-index:40; }
+        .back-btn { width:36px; height:36px; border-radius:10px; background:var(--surface2); border:1px solid var(--border); color:var(--text); display:flex; align-items:center; justify-content:center; text-decoration:none; }
+        .balance-pill { background:rgba(0,245,212,0.1); border:1px solid rgba(0,245,212,0.3); border-radius:12px; padding:6px 12px; display:flex; align-items:center; gap:6px; font-family:'JetBrains Mono',monospace; font-weight:700; font-size:0.86rem; color:var(--gold); }
 
-        header { flex-shrink:0; display:flex; align-items:center; justify-content:space-between; padding:14px 20px 10px; }
-        .back-btn { width:36px; height:36px; border-radius:10px; background:var(--surface2); border:1px solid var(--border2); color:var(--muted2); font-size:0.9rem; display:flex; align-items:center; justify-content:center; cursor:pointer; transition:.2s; text-decoration:none; }
-        .back-btn:active { background:var(--surface3); }
-
-        .balance-card { background:linear-gradient(135deg,#1a1040 0%,#0d1f35 100%); border:1px solid rgba(108,99,255,0.25); border-radius:20px; padding:8px 16px; display:flex; align-items:center; gap:8px; }
-        .balance-val { font-family:'Syne',sans-serif; font-weight:800; font-size:1.1rem; color:#fff; display:flex; align-items:center; gap:6px; }
-        .balance-val .coin-icon { font-size:0.9rem; color:var(--gold); }
-
-        .progress-wrap { padding:14px 18px 0; }
-        .p-item { margin-bottom:12px; }
-        .p-lbl { display:flex; justify-content:space-between; font-size:0.68rem; font-weight:600; color:var(--muted); text-transform:uppercase; margin-bottom:6px; letter-spacing:1px; }
-        .p-trk { width:100%; height:8px; background:rgba(255,255,255,.1); border-radius:4px; overflow:hidden; }
-        .p-fill { height:100%; border-radius:4px; }
-        .fill-d { background:linear-gradient(90deg,var(--primary),var(--secondary)); }
-        .fill-h { background:linear-gradient(90deg,#06b6d4,#22d3ee); }
-
-        /* Click progress banner */
-        .click-progress-bar {
-            margin:10px 18px 0;
-            background:var(--surface);
-            border:1px solid rgba(108,99,255,0.2);
-            border-radius:14px;
-            padding:10px 14px;
-            display:flex;
-            align-items:center;
-            gap:10px;
+        .reactor-deck {
+            margin: 14px 16px 10px;
+            background: linear-gradient(155deg, rgba(15, 23, 42, 0.96), rgba(6, 12, 26, 0.98));
+            border: 1px solid rgba(0, 245, 212, 0.25);
+            border-radius: 22px;
+            padding: 16px;
+            box-shadow: 0 12px 30px rgba(0,0,0,0.45);
         }
-        .click-progress-bar .cp-icon { font-size:18px; flex-shrink:0; }
-        .click-progress-bar .cp-text { font-size:12px; color:var(--muted2); flex:1; }
-        .click-progress-bar .cp-count { font-size:13px; font-weight:700; color:var(--primary); }
+        .rd-top { display:flex; align-items:center; gap:14px; }
+        .rd-ring {
+            width: 74px; height: 74px; border-radius: 50%; flex-shrink:0;
+            position: relative; display:flex; align-items:center; justify-content:center;
+            background: radial-gradient(circle, rgba(0,245,212,0.14) 0%, transparent 72%);
+            border: 2px dashed rgba(0,245,212,0.45);
+        }
+        .rd-ring-inner {
+            width: 56px; height: 56px; border-radius: 50%;
+            border: 2px solid transparent; border-top-color: var(--primary); border-bottom-color: var(--secondary);
+            animation: spin 5s linear infinite;
+        }
+        .rd-ring-val { position:absolute; font-family:'JetBrains Mono',monospace; font-size:0.78rem; font-weight:700; color:#fff; text-align:center; line-height:1.1; }
+        .rd-ring-val small { display:block; font-size:0.52rem; color:var(--primary); }
+        .rd-info { flex:1; min-width:0; }
+        .rd-tag { font-family:'JetBrains Mono',monospace; font-size:0.6rem; color:var(--primary); text-transform:uppercase; letter-spacing:0.8px; }
+        .rd-title { font-size:1.02rem; font-weight:700; color:#fff; margin:2px 0 4px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+        .rd-sub { font-size:0.72rem; color:var(--muted2); display:flex; align-items:center; gap:10px; }
+        .rd-ignite-btn {
+            margin-top: 14px; width: 100%; border: none; border-radius: 14px; padding: 12px 16px;
+            background: linear-gradient(135deg, #00f5d4, #0ea5e9);
+            color: #04111a; font-family:'Space Grotesk',sans-serif; font-weight: 700; font-size: 0.88rem;
+            display: flex; align-items: center; justify-content: center; gap: 8px;
+            cursor: pointer; box-shadow: 0 8px 20px rgba(0,245,212,0.28); transition: transform 0.15s;
+        }
+        .rd-ignite-btn:active { transform: scale(0.98); }
 
-        .pills-scroll { display:flex; gap:8px; overflow-x:auto; padding:8px 18px 14px; scrollbar-width:none; }
-        .pill { padding:7px 14px; background:var(--surface); border:1px solid var(--border); border-radius:20px; font-size:0.76rem; font-weight:600; color:var(--muted2); white-space:nowrap; cursor:pointer; transition:.2s; }
-        .pill.active { background:rgba(0,245,212,0.14); color:var(--primary); border-color:rgba(0,245,212,0.45); font-weight:700; }
+        .load-strip { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:12px; padding-top:12px; border-top:1px solid rgba(148,163,184,0.14); }
+        .ls-box { background:rgba(6,9,19,0.65); border:1px solid rgba(148,163,184,0.12); border-radius:11px; padding:8px 10px; }
+        .ls-head { display:flex; justify-content:space-between; font-size:0.62rem; color:var(--muted2); font-weight:600; margin-bottom:5px; }
+        .ls-head span:last-child { font-family:'JetBrains Mono',monospace; color:var(--primary); }
+        .ls-bar { width:100%; height:5px; background:rgba(255,255,255,0.08); border-radius:4px; overflow:hidden; }
+        .ls-fill { height:100%; border-radius:4px; background:linear-gradient(90deg, var(--primary), var(--secondary)); transition:width 0.3s; }
+
+        .click-progress-bar {
+            margin: 0 16px 10px;
+            background: rgba(251, 191, 36, 0.08);
+            border: 1px solid rgba(251, 191, 36, 0.25);
+            border-radius: 12px;
+            padding: 9px 12px;
+            display: flex; align-items: center; gap: 9px;
+        }
+        .click-progress-bar .cp-icon { font-size:16px; flex-shrink:0; }
+        .click-progress-bar .cp-text { font-size:0.72rem; color:var(--muted2); flex:1; }
+        .click-progress-bar .cp-count { font-size:0.78rem; font-weight:700; color:var(--gold); }
+
+        .pills-scroll { display:flex; gap:8px; overflow-x:auto; padding:4px 16px 12px; scrollbar-width:none; }
+        .pill { padding:6px 13px; background:var(--surface); border:1px solid var(--border); border-radius:18px; font-size:0.74rem; font-weight:600; color:var(--muted2); white-space:nowrap; cursor:pointer; }
+        .pill.active { background:rgba(0,245,212,0.14); color:var(--primary); border-color:rgba(0,245,212,0.45); }
         .pill i { margin-right:5px; }
 
-        /* Rig Telemetry Banner */
-        .rig-telemetry {
-            margin: 10px 18px 4px;
-            background: linear-gradient(150deg, rgba(15, 23, 42, 0.94), rgba(8, 15, 32, 0.98));
-            border: 1px solid rgba(0, 245, 212, 0.22);
+        .rack-list { display:flex; flex-direction:column; gap:10px; padding:0 16px 16px; }
+        .rack-blade {
+            display: flex; align-items: center; gap: 11px;
+            background: var(--surface);
+            border: 1px solid var(--border);
             border-radius: 16px;
-            padding: 11px 14px;
-            display: flex;
-            flex-direction: column;
-            gap: 8px;
+            padding: 11px 12px;
+            cursor: pointer;
+            transition: border-color 0.2s, transform 0.15s;
         }
-        .rt-top { display: flex; justify-content: space-between; align-items: center; }
-        .rt-stat { display: flex; flex-direction: column; gap: 1px; }
-        .rt-lbl { font-size: 0.6rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.7px; }
-        .rt-val { font-family: 'JetBrains Mono', monospace; font-size: 0.88rem; font-weight: 700; color: var(--primary); }
-        .rt-console {
-            background: rgba(6, 9, 19, 0.75);
-            border: 1px solid rgba(148, 163, 184, 0.14);
-            border-radius: 9px;
-            padding: 6px 10px;
+        .rack-blade:not(.disabled):active { transform:scale(0.985); }
+        .rack-blade.selected-blade { border-color: var(--primary); box-shadow: 0 0 18px rgba(0,245,212,0.16); }
+        .rack-blade.disabled { opacity:0.48; filter:grayscale(0.8); pointer-events:none; }
+
+        .rb-left { display:flex; flex-direction:column; align-items:center; gap:4px; flex-shrink:0; width:46px; }
+        .rb-slot { font-family:'JetBrains Mono',monospace; font-size:0.54rem; font-weight:700; color:var(--muted2); letter-spacing:0.4px; }
+        .rb-icon { width:40px; height:40px; border-radius:11px; display:flex; align-items:center; justify-content:center; font-size:1.1rem; }
+        .bg-spin    { background:rgba(167,139,250,0.14); color:#a78bfa; border:1px solid rgba(167,139,250,0.28); }
+        .bg-scratch { background:rgba(6,182,212,0.14);   color:#67e8f9; border:1px solid rgba(6,182,212,0.28); }
+        .bg-mystery { background:rgba(251,191,36,0.14);  color:#fcd34d; border:1px solid rgba(251,191,36,0.28); }
+        .bg-boost   { background:rgba(234,179,8,0.14);   color:#fbbf24; border:1px solid rgba(234,179,8,0.28); }
+        .bg-claim   { background:rgba(16,185,129,0.14);  color:#6ee7b7; border:1px solid rgba(16,185,129,0.28); }
+        .bg-unlock  { background:rgba(248,113,113,0.14); color:#fca5a5; border:1px solid rgba(248,113,113,0.28); }
+
+        .rb-mid { flex:1; min-width:0; }
+        .rb-title-row { display:flex; align-items:center; gap:6px; margin-bottom:3px; }
+        .rb-title { font-size:0.88rem; font-weight:700; color:#fff; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+        .rb-led { width:6px; height:6px; border-radius:50%; background:#10b981; box-shadow:0 0 6px #10b981; flex-shrink:0; }
+        .rb-led.off { background:var(--muted); box-shadow:none; }
+        .rb-meta { font-family:'JetBrains Mono',monospace; font-size:0.64rem; color:var(--muted2); display:flex; gap:8px; margin-bottom:6px; }
+        .rb-meta span.mh { color:var(--primary); }
+        .rb-trk { width:100%; height:4px; background:rgba(255,255,255,0.08); border-radius:4px; overflow:hidden; }
+        .rb-fill { height:100%; background:linear-gradient(90deg, var(--primary), var(--secondary)); border-radius:4px; transition:width 0.3s; }
+
+        .rb-right { display:flex; flex-direction:column; align-items:flex-end; gap:5px; flex-shrink:0; }
+        .rb-yield { font-family:'JetBrains Mono',monospace; font-size:0.65rem; font-weight:700; color:var(--gold); }
+        .card-btn { border:none; border-radius:10px; padding:7px 14px; font-family:'Space Grotesk',sans-serif; font-weight:700; font-size:0.72rem; cursor:pointer; color:#04111a; background:linear-gradient(135deg, var(--primary), var(--secondary)); }
+        .card-btn.off-btn { background:var(--surface2); color:var(--muted); }
+
+        .share-terminal {
+            margin: 0 16px 18px;
+            background: rgba(6, 9, 19, 0.92);
+            border: 1px solid rgba(148, 163, 184, 0.16);
+            border-radius: 14px;
+            padding: 10px 12px;
             font-family: 'JetBrains Mono', monospace;
             font-size: 0.66rem;
             color: #94a3b8;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 8px;
         }
-        .rt-console span.hash-ok { color: #34d399; font-weight: 700; }
+        .st-hdr { display:flex; justify-content:space-between; color:var(--primary); font-weight:700; margin-bottom:6px; font-size:0.62rem; text-transform:uppercase; }
+        .st-log { color:#34d399; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 
-        .grid-container { display:grid; grid-template-columns:repeat(2,1fr); gap:12px; padding:0 18px 24px; }
-        .task-card {
-            background: linear-gradient(165deg, rgba(15, 23, 42, 0.92), rgba(10, 16, 30, 0.96));
-            border: 1px solid rgba(0, 245, 212, 0.16);
-            border-radius: 20px;
-            padding: 14px 11px 12px;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            gap: 8px;
-            position: relative;
-            transition: transform 0.18s ease, border-color 0.2s ease, box-shadow 0.2s ease;
-            box-shadow: 0 8px 20px rgba(0,0,0,0.28);
-            cursor: pointer;
-        }
-        .task-card:not(.disabled):hover { border-color: rgba(0, 245, 212, 0.45); }
-        .task-card:not(.disabled):active { transform:scale(0.97); }
-        .task-card.disabled { filter:grayscale(0.85); opacity:.52; pointer-events:none; background:rgba(10,14,24,0.65); }
-
-        .rig-node-status {
-            position: absolute; top: 10px; left: 10px;
-            font-family: 'JetBrains Mono', monospace;
-            font-size: 0.56rem; font-weight: 700;
-            color: #34d399; display: flex; align-items: center; gap: 4px;
-            background: rgba(16, 185, 129, 0.12); padding: 2px 6px; border-radius: 6px;
-        }
-        .rig-node-status.off { color: var(--muted); background: rgba(100,116,139,0.16); }
-        .rig-node-dot { width: 5px; height: 5px; border-radius: 50%; background: #10b981; box-shadow: 0 0 6px #10b981; }
-        .rig-node-status.off .rig-node-dot { background: var(--muted); box-shadow: none; }
-
-        .card-badge { position:absolute; top:10px; right:10px; background:rgba(251,191,36,0.12); border:1px solid rgba(251,191,36,0.28); padding:2px 6px; border-radius:7px; font-family:'JetBrains Mono',monospace; font-size:0.6rem; font-weight:700; color:var(--gold); }
-        .card-icon { width:46px; height:46px; border-radius:14px; display:flex; align-items:center; justify-content:center; font-size:1.3rem; flex-shrink:0; margin-top:16px; }
-        .bg-spin    { background:rgba(108,99,255,0.15); color:#a78bfa; border:1px solid rgba(108,99,255,0.25); }
-        .bg-scratch { background:rgba(6,182,212,0.13);  color:#67e8f9; border:1px solid rgba(6,182,212,0.25); }
-        .bg-mystery { background:rgba(251,191,36,0.12); color:#fcd34d; border:1px solid rgba(251,191,36,0.25); }
-        .bg-boost   { background:rgba(234,179,8,0.12);  color:#fbbf24; border:1px solid rgba(234,179,8,0.25); }
-        .bg-claim   { background:rgba(16,185,129,0.13); color:#6ee7b7; border:1px solid rgba(16,185,129,0.25); }
-        .bg-unlock  { background:rgba(248,113,113,0.12);color:#fca5a5; border:1px solid rgba(248,113,113,0.25); }
-
-        .card-title { font-family:'Space Grotesk',sans-serif; font-size:0.86rem; font-weight:700; color:var(--text); text-align:center; line-height:1.2; }
-        .rig-specs { font-family:'JetBrains Mono',monospace; font-size:0.62rem; color:var(--primary); background:rgba(0,245,212,0.08); padding:2px 8px; border-radius:6px; }
-        .card-info  { font-size:0.68rem; color:var(--muted2); font-weight:500; }
-        .rig-mini-trk { width:100%; height:4px; background:rgba(255,255,255,0.07); border-radius:4px; overflow:hidden; }
-        .rig-mini-fill { height:100%; background:linear-gradient(90deg, var(--primary), #38bdf8); border-radius:4px; transition:width 0.35s ease; }
-        .card-btn   { width:100%; margin-top:auto; border:none; border-radius:11px; padding:8px 0; font-family:'Space Grotesk',sans-serif; font-weight:700; font-size:0.74rem; letter-spacing:0.4px; color:#fff; cursor:pointer; transition:.2s; }
-        .btn-spin    { background:linear-gradient(135deg,var(--primary),var(--secondary)); box-shadow:0 4px 10px rgba(108,99,255,0.3); }
-        .btn-scratch { background:linear-gradient(135deg,#06b6d4,#0891b2); box-shadow:0 4px 10px rgba(6,182,212,0.3); }
-        .btn-mystery { background:linear-gradient(135deg,#fbbf24,#d97706); box-shadow:0 4px 10px rgba(251,191,36,0.3); }
-        .btn-boost   { background:linear-gradient(135deg,#eab308,#ca8a04); box-shadow:0 4px 10px rgba(234,179,8,0.3); }
-        .btn-claim   { background:linear-gradient(135deg,#10b981,#059669); box-shadow:0 4px 10px rgba(16,185,129,0.3); }
-        .btn-unlock  { background:linear-gradient(135deg,#f87171,#dc2626); box-shadow:0 4px 10px rgba(248,113,113,0.3); }
-
-        .bottom-nav { position:fixed; bottom:0; left:0; width:100%; background:var(--surface); border-top:1px solid var(--border); display:flex; justify-content:space-around; align-items:flex-end; padding:8px 0 18px; z-index:200; }
-        .bnav-item { display:flex; flex-direction:column; align-items:center; gap:4px; color:var(--muted); font-size:10px; font-weight:500; text-decoration:none; flex:1; cursor:pointer; transition:color 0.2s; }
-        .bnav-item.active,.bnav-item:active { color:var(--primary); }
-        .bnav-icon { font-size:20px; }
-        .bnav-label { font-size:10px; font-weight:500; }
-        .bnav-fab { display:flex; flex-direction:column; align-items:center; gap:4px; text-decoration:none; flex:1; margin-top:-28px; }
-        .bnav-fab-btn { width:54px; height:54px; border-radius:50%; background:linear-gradient(135deg,var(--primary),var(--secondary)); display:flex; align-items:center; justify-content:center; font-size:22px; color:#fff; box-shadow:0 4px 16px rgba(108,99,255,0.4); transition:.2s; }
-        .bnav-fab:active .bnav-fab-btn { transform:scale(0.92); }
-        .bnav-fab-label { font-size:10px; font-weight:600; color:var(--primary); }
-
-        .modal-overlay { position:fixed; inset:0; background:rgba(0,0,0,.8); backdrop-filter:blur(10px); z-index:2000; display:flex; align-items:center; justify-content:center; padding:20px; }
-        .modal-box { background:var(--surface); border:1px solid var(--border2); border-radius:24px; padding:30px; width:100%; max-width:340px; text-align:center; }
+        .modal-overlay { position:fixed; inset:0; background:rgba(6,9,19,0.9); z-index:2000; display:flex; align-items:center; justify-content:center; padding:20px; }
+        .modal-box { background:#0f172a; border:1px solid var(--border2); border-radius:22px; padding:26px; width:100%; max-width:340px; text-align:center; }
         .upload-zone { border:2px dashed var(--border); padding:20px; border-radius:12px; margin:15px 0; cursor:pointer; color:var(--muted); font-size:13px; background:var(--bg); }
 
-        /* ── Click Modal Specific ── */
-        .timer-ring {
-            width:90px; height:90px; border-radius:50%;
-            background:conic-gradient(var(--primary) var(--pct, 100%), rgba(255,255,255,0.08) 0);
-            display:flex; align-items:center; justify-content:center;
-            margin:0 auto 15px;
-            transition:--pct 1s linear;
-            position:relative;
-        }
-        .timer-ring::after {
-            content:''; position:absolute; inset:8px; border-radius:50%;
-            background:var(--surface);
-        }
-        .timer-num {
-            font-family:'Syne',sans-serif; font-size:26px; font-weight:800;
-            position:relative; z-index:1; color:#fff;
-        }
+        .timer-ring { width:90px; height:90px; border-radius:50%; background:conic-gradient(var(--primary) var(--pct, 100%), rgba(255,255,255,0.08) 0); display:flex; align-items:center; justify-content:center; margin:0 auto 15px; position:relative; }
+        .timer-ring::after { content:''; position:absolute; inset:8px; border-radius:50%; background:#0f172a; }
+        .timer-num { font-family:'JetBrains Mono',monospace; font-size:24px; font-weight:700; position:relative; z-index:1; color:#fff; }
         .timer-label { font-size:11px; color:var(--muted); margin-top:-10px; margin-bottom:15px; }
 
-        .pulse-btn { animation:pulse-btn 1.8s infinite; }
-        @keyframes pulse-btn { 0%,100%{box-shadow:0 4px 10px rgba(108,99,255,0.3)} 50%{box-shadow:0 4px 24px rgba(108,99,255,0.7)} }
-
-        #toast { position:fixed; bottom:90px; left:50%; transform:translateX(-50%); background:var(--surface2); border:1px solid var(--border2); color:var(--muted2); padding:10px 20px; border-radius:20px; font-size:13px; opacity:0; transition:.3s; pointer-events:none; z-index:3000; white-space:nowrap; box-shadow:0 4px 12px rgba(0,0,0,0.2); }
-        #toast.show { opacity:1; bottom:100px; }
-
-        .spinner { width:12px; height:12px; border:2px solid rgba(255,255,255,.3); border-top-color:#fff; border-radius:50%; animation:spin .8s linear infinite; display:inline-block; }
+        #toast { position:fixed; bottom:90px; left:50%; transform:translateX(-50%); background:#0f172a; border:1px solid var(--border2); color:var(--primary); padding:10px 18px; border-radius:20px; font-size:13px; opacity:0; transition:.25s; pointer-events:none; z-index:3000; white-space:nowrap; }
+        #toast.show { opacity:1; bottom:98px; }
+        .spinner { width:12px; height:12px; border:2px solid rgba(4,17,26,.3); border-top-color:#04111a; border-radius:50%; animation:spin .8s linear infinite; display:inline-block; }
         @keyframes spin { to{transform:rotate(360deg)} }
     </style>
 </head>
 <body class="mining-theme">
-<div class="ambient-blob blob-1"></div>
-<div class="ambient-blob blob-2"></div>
 
-<header>
+<header class="farm-header">
     <a href="index.php?user_id=<?= $user_id ?>" class="back-btn"><i class="fas fa-arrow-left"></i></a>
     <div style="text-align:center;">
-        <div style="font-size:0.95rem;font-weight:700;letter-spacing:0.3px;">Cloud Mining Rigs</div>
-        <div style="font-size:0.65rem;color:var(--primary);font-weight:600;"><span class="mine-pulse-dot" style="display:inline-block;margin-right:4px;"></span>NODES ONLINE</div>
+        <div style="font-size:0.95rem;font-weight:700;">Mining Rig Farm</div>
+        <div style="font-size:0.62rem;color:var(--primary);font-weight:600;"><span class="mine-pulse-dot" style="display:inline-block;margin-right:4px;"></span>CLUSTER ONLINE</div>
     </div>
-    <div class="balance-card" style="background:linear-gradient(135deg,rgba(15,23,42,0.95),rgba(14,165,233,0.18));border-color:rgba(0,245,212,0.3);">
-        <span class="coin-icon"><i class="fas fa-coins"></i></span>
-        <span class="balance-val mono-num" id="balanceDisplay"><?= number_format($user['total_balance'], 4) ?></span>
+    <div class="balance-pill">
+        <i class="fas fa-coins"></i>
+        <span id="balanceDisplay"><?= number_format($user['total_balance'], 4) ?></span>
     </div>
 </header>
 
-<div class="progress-wrap">
-    <div class="p-item">
-        <div class="p-lbl">
-            <span>DAILY MINING CAPACITY</span>
-            <span id="txt-d" class="mono-num"><?= $daily_used ?>/<?= $global_daily_limit ?></span>
+<div class="reactor-deck">
+    <div class="rd-top">
+        <div class="rd-ring">
+            <div class="rd-ring-inner"></div>
+            <div class="rd-ring-val">
+                <span id="rigClusterHash"><?= number_format(48.2 + ($daily_used * 2.4), 1) ?></span>
+                <small>MH/s</small>
+            </div>
         </div>
-        <div class="p-trk">
-            <div class="p-fill fill-d" id="bar-d" style="width:<?= $daily_pct ?>%"></div>
+        <div class="rd-info">
+            <div class="rd-tag">ACTIVE FARM CLUSTER</div>
+            <div class="rd-title" id="activeRigTitle">Quantum Rig Alpha</div>
+            <div class="rd-sub">
+                <span><i class="fas fa-server" style="color:var(--primary);"></i> <?= ($net_g['status']=='on') + ($net_ads['status']=='on') + ($net_m['status']=='on') + ($net_o['status']=='on') + ($net_rich['status']=='on') + ($net_a['status']=='on') ?>/6 Online</span>
+                <span><i class="fas fa-thermometer-half" style="color:var(--gold);"></i> 41°C</span>
+            </div>
         </div>
     </div>
-    <div class="p-item">
-        <div class="p-lbl">
-            <span>HOURLY NODE POWER</span>
-            <span id="txt-h" class="mono-num"><?= $hourly_used ?>/<?= $global_hourly_limit ?></span>
+    <button class="rd-ignite-btn" onclick="igniteSelectedRig()">
+        <i class="fas fa-bolt"></i> IGNITE MINING CYCLE
+    </button>
+    <div class="load-strip">
+        <div class="ls-box">
+            <div class="ls-head"><span>DAILY CAPACITY</span><span id="txt-d"><?= $daily_used ?>/<?= $global_daily_limit ?></span></div>
+            <div class="ls-bar"><div class="ls-fill" id="bar-d" style="width:<?= $daily_pct ?>%"></div></div>
         </div>
-        <div class="p-trk">
-            <div class="p-fill fill-h" id="bar-h" style="width:<?= $hourly_pct ?>%"></div>
+        <div class="ls-box">
+            <div class="ls-head"><span>HOURLY POWER</span><span id="txt-h"><?= $hourly_used ?>/<?= $global_hourly_limit ?></span></div>
+            <div class="ls-bar"><div class="ls-fill" id="bar-h" style="width:<?= $hourly_pct ?>%"></div></div>
         </div>
     </div>
 </div>
 
 <?php
-// Show node sync progress bar (when click_link is configured)
 if ($click_link && !$need_click_lock):
     $total_watched  = (int)$user['total_ads_watched'];
     $ads_into_cycle = $total_watched % $click_freq;
@@ -758,222 +717,74 @@ if ($click_link && !$need_click_lock):
 ?>
 <div class="click-progress-bar">
     <div class="cp-icon">⚡</div>
-    <div class="cp-text">Mine <strong id="syncRemaining" style="color:var(--text)"><?= $remaining_ads ?></strong> more block(s) until next Node Sync check</div>
+    <div class="cp-text">Mine <strong id="syncRemaining" style="color:var(--text)"><?= $remaining_ads ?></strong> more block(s) until next Node Sync</div>
     <div class="cp-count mono-num" id="syncCycleCount"><?= $ads_into_cycle ?>/<?= $click_freq ?></div>
 </div>
 <?php endif; ?>
 
-<!-- Rig Telemetry Hero -->
-<div class="rig-telemetry">
-    <div class="rt-top">
-        <div class="rt-stat">
-            <span class="rt-lbl">Rig Cluster Power</span>
-            <span class="rt-val" id="rigClusterHash"><?= number_format(48.2 + ($daily_used * 2.4), 1) ?> MH/s</span>
-        </div>
-        <div class="rt-stat" style="text-align:center;">
-            <span class="rt-lbl">Active Rigs</span>
-            <span class="rt-val" style="color:#34d399;"><?= ($net_g['status']=='on') + ($net_ads['status']=='on') + ($net_m['status']=='on') + ($net_o['status']=='on') + ($net_rich['status']=='on') + ($net_a['status']=='on') ?> / 6</span>
-        </div>
-        <div class="rt-stat" style="text-align:right;">
-            <span class="rt-lbl">Node Temp</span>
-            <span class="rt-val" style="color:#fbbf24;">42°C OPTIMAL</span>
-        </div>
-    </div>
-    <div class="rt-console">
-        <span id="rigConsoleText">0x8a4f...e19c • Validating Share #<?= $daily_used + 1042 ?></span>
-        <span class="hash-ok">SYNCED</span>
-    </div>
-</div>
-
 <div class="pills-scroll">
-    <div class="pill active" onclick="filterRigs('all', this)"><i class="fas fa-microchip"></i> All Rigs</div>
+    <div class="pill active" onclick="filterRigs('all', this)"><i class="fas fa-layer-group"></i> All Rigs</div>
     <div class="pill" onclick="filterRigs('hash', this)"><i class="fas fa-bolt"></i> High Hash</div>
     <div class="pill" onclick="filterRigs('cloud', this)"><i class="fas fa-server"></i> Cloud Nodes</div>
     <div class="pill" onclick="filterRigs('pool', this)"><i class="fas fa-cube"></i> Block Pools</div>
 </div>
 
-<div class="grid-container">
-
-    <?php
-    $g_pct = $net_g['daily_limit'] > 0 ? min(100, round(($user['today_gigapub_ads'] / $net_g['daily_limit']) * 100)) : 0;
-    if($net_g['status']=='on'): ?>
-    <div class="task-card<?= $any_locked ? ' disabled' : '' ?>" data-cat="hash" id="card-gigapub" onclick="onCardClick('gigapub')">
-        <span class="rig-node-status"><span class="rig-node-dot"></span>ONLINE</span>
-        <span class="card-badge">+<?= number_format($net_g['reward_amount'],4) ?> WH</span>
-        <div class="card-icon bg-spin"><i class="fas fa-microchip"></i></div>
-        <div class="card-title">Quantum Rig Alpha</div>
-        <div class="rig-specs">48.5 MH/s</div>
-        <div class="card-info"><span id="prog-gigapub"><?= $user['today_gigapub_ads'] ?>/<?= $net_g['daily_limit'] ?></span> Blocks</div>
-        <div class="rig-mini-trk"><div class="rig-mini-fill" id="bar-gigapub" style="width:<?= $g_pct ?>%"></div></div>
-        <button class="card-btn btn-spin" id="btn-gigapub" style="color:#04111a;">OVERCLOCK</button>
+<div class="rack-list">
+<?php
+$rigs_meta = [
+    ['key'=>'gigapub',  'slot'=>'SLOT 01', 'name'=>'Quantum Rig Alpha', 'cat'=>'hash',  'icon'=>'fa-microchip',      'bg'=>'bg-spin',    'mh'=>'48.5 MH/s', 'temp'=>'40°C', 'btn'=>'RUN', 'cfg'=>$net_g,    'col'=>'today_gigapub_ads'],
+    ['key'=>'adsgram',  'slot'=>'SLOT 02', 'name'=>'Neural Miner Beta', 'cat'=>'hash',  'icon'=>'fa-bolt',           'bg'=>'bg-scratch', 'mh'=>'36.0 MH/s', 'temp'=>'38°C', 'btn'=>'RUN', 'cfg'=>$net_ads,  'col'=>'today_adsgram_ads'],
+    ['key'=>'monetag',  'slot'=>'SLOT 03', 'name'=>'Cloud Node Gamma',  'cat'=>'cloud', 'icon'=>'fa-cube',           'bg'=>'bg-mystery', 'mh'=>'54.2 MH/s', 'temp'=>'42°C', 'btn'=>'RUN', 'cfg'=>$net_m,    'col'=>'today_monetag_ads'],
+    ['key'=>'onclckvd', 'slot'=>'SLOT 04', 'name'=>'Turbo Core 2x',     'cat'=>'hash',  'icon'=>'fa-tachometer-alt', 'bg'=>'bg-boost',   'mh'=>'62.0 MH/s', 'temp'=>'44°C', 'btn'=>'RUN', 'cfg'=>$net_o,    'col'=>'today_onclckvd_ads'],
+    ['key'=>'richads',  'slot'=>'SLOT 05', 'name'=>'Hyper Hash Node',   'cat'=>'cloud', 'icon'=>'fa-server',         'bg'=>'bg-claim',   'mh'=>'44.8 MH/s', 'temp'=>'39°C', 'btn'=>'RUN', 'cfg'=>$net_rich, 'col'=>'today_richads_ads'],
+    ['key'=>'adexora',  'slot'=>'SLOT 06', 'name'=>'Fusion Pool Zeta',  'cat'=>'pool',  'icon'=>'fa-network-wired',  'bg'=>'bg-unlock',  'mh'=>'39.5 MH/s', 'temp'=>'41°C', 'btn'=>'RUN', 'cfg'=>$net_a,    'col'=>'today_adexora_ads'],
+];
+foreach ($rigs_meta as $rm):
+    $k = $rm['key'];
+    $cfg_r = $rm['cfg'];
+    $used_r = (int)($user[$rm['col']] ?? 0);
+    $lim_r = (int)($cfg_r['daily_limit'] ?? 0);
+    $pct_r = $lim_r > 0 ? min(100, round(($used_r / $lim_r) * 100)) : 0;
+    $is_on = ($cfg_r['status'] ?? 'off') === 'on';
+?>
+    <div class="rack-blade<?= (!$is_on || $any_locked) ? ' disabled' : '' ?>"
+         data-cat="<?= $rm['cat'] ?>"
+         id="card-<?= $k ?>"
+         onclick="selectAndRun('<?= $k ?>', '<?= htmlspecialchars($rm['name']) ?>')">
+        <div class="rb-left">
+            <span class="rb-slot"><?= $rm['slot'] ?></span>
+            <div class="rb-icon <?= $rm['bg'] ?>"><i class="fas <?= $rm['icon'] ?>"></i></div>
+        </div>
+        <div class="rb-mid">
+            <div class="rb-title-row">
+                <span class="rb-led<?= $is_on ? '' : ' off' ?>"></span>
+                <span class="rb-title"><?= htmlspecialchars($rm['name']) ?></span>
+            </div>
+            <div class="rb-meta">
+                <span class="mh"><?= $rm['mh'] ?></span>
+                <span><?= $rm['temp'] ?></span>
+                <span id="prog-<?= $k ?>"><?= $used_r ?>/<?= $lim_r ?></span>
+            </div>
+            <div class="rb-trk"><div class="rb-fill" id="bar-<?= $k ?>" style="width:<?= $pct_r ?>%"></div></div>
+        </div>
+        <div class="rb-right">
+            <span class="rb-yield">+<?= number_format((float)$cfg_r['reward_amount'], 4) ?> WH</span>
+            <?php if ($is_on): ?>
+                <button class="card-btn" id="btn-<?= $k ?>"><?= $rm['btn'] ?></button>
+            <?php else: ?>
+                <button class="card-btn off-btn" disabled>OFF</button>
+            <?php endif; ?>
+        </div>
     </div>
-    <?php else: ?>
-    <div class="task-card disabled" data-cat="hash">
-        <span class="rig-node-status off"><span class="rig-node-dot"></span>OFFLINE</span>
-        <span class="card-badge">+<?= number_format($net_g['reward_amount'],4) ?> WH</span>
-        <div class="card-icon bg-spin"><i class="fas fa-microchip"></i></div>
-        <div class="card-title">Quantum Rig Alpha</div>
-        <div class="rig-specs">48.5 MH/s</div>
-        <div class="card-info"><?= $user['today_gigapub_ads'] ?>/<?= $net_g['daily_limit'] ?> Blocks</div>
-        <div class="rig-mini-trk"><div class="rig-mini-fill" style="width:<?= $g_pct ?>%"></div></div>
-        <button class="card-btn" style="background:var(--surface2);color:var(--muted);">OFFLINE</button>
-    </div>
-    <?php endif; ?>
-
-    <?php
-    $ads_pct = $net_ads['daily_limit'] > 0 ? min(100, round(($user['today_adsgram_ads'] / $net_ads['daily_limit']) * 100)) : 0;
-    if($net_ads['status']=='on'): ?>
-    <div class="task-card<?= $any_locked ? ' disabled' : '' ?>" data-cat="hash" id="card-adsgram" onclick="onCardClick('adsgram')">
-        <span class="rig-node-status"><span class="rig-node-dot"></span>ONLINE</span>
-        <span class="card-badge">+<?= number_format($net_ads['reward_amount'],4) ?> WH</span>
-        <div class="card-icon bg-scratch"><i class="fas fa-bolt"></i></div>
-        <div class="card-title">Neural Miner Beta</div>
-        <div class="rig-specs">36.0 MH/s</div>
-        <div class="card-info"><span id="prog-adsgram"><?= $user['today_adsgram_ads'] ?>/<?= $net_ads['daily_limit'] ?></span> Blocks</div>
-        <div class="rig-mini-trk"><div class="rig-mini-fill" id="bar-adsgram" style="width:<?= $ads_pct ?>%"></div></div>
-        <button class="card-btn btn-scratch" id="btn-adsgram">REFILL POWER</button>
-    </div>
-    <?php else: ?>
-    <div class="task-card disabled" data-cat="hash">
-        <span class="rig-node-status off"><span class="rig-node-dot"></span>OFFLINE</span>
-        <span class="card-badge">+<?= number_format($net_ads['reward_amount'],4) ?> WH</span>
-        <div class="card-icon bg-scratch"><i class="fas fa-bolt"></i></div>
-        <div class="card-title">Neural Miner Beta</div>
-        <div class="rig-specs">36.0 MH/s</div>
-        <div class="card-info"><?= $user['today_adsgram_ads'] ?>/<?= $net_ads['daily_limit'] ?> Blocks</div>
-        <div class="rig-mini-trk"><div class="rig-mini-fill" style="width:<?= $ads_pct ?>%"></div></div>
-        <button class="card-btn" style="background:var(--surface2);color:var(--muted);">OFFLINE</button>
-    </div>
-    <?php endif; ?>
-
-    <?php
-    $m_pct = $net_m['daily_limit'] > 0 ? min(100, round(($user['today_monetag_ads'] / $net_m['daily_limit']) * 100)) : 0;
-    if($net_m['status']=='on'): ?>
-    <div class="task-card<?= $any_locked ? ' disabled' : '' ?>" data-cat="cloud" id="card-monetag" onclick="onCardClick('monetag')">
-        <span class="rig-node-status"><span class="rig-node-dot"></span>ONLINE</span>
-        <span class="card-badge">+<?= number_format($net_m['reward_amount'],4) ?> WH</span>
-        <div class="card-icon bg-mystery"><i class="fas fa-cube"></i></div>
-        <div class="card-title">Cloud Node Gamma</div>
-        <div class="rig-specs">54.2 MH/s</div>
-        <div class="card-info"><span id="prog-monetag"><?= $user['today_monetag_ads'] ?>/<?= $net_m['daily_limit'] ?></span> Blocks</div>
-        <div class="rig-mini-trk"><div class="rig-mini-fill" id="bar-monetag" style="width:<?= $m_pct ?>%"></div></div>
-        <button class="card-btn btn-mystery" id="btn-monetag" style="color:#04111a;">CLAIM BLOCK</button>
-    </div>
-    <?php else: ?>
-    <div class="task-card disabled" data-cat="cloud">
-        <span class="rig-node-status off"><span class="rig-node-dot"></span>OFFLINE</span>
-        <span class="card-badge">+<?= number_format($net_m['reward_amount'],4) ?> WH</span>
-        <div class="card-icon bg-mystery"><i class="fas fa-cube"></i></div>
-        <div class="card-title">Cloud Node Gamma</div>
-        <div class="rig-specs">54.2 MH/s</div>
-        <div class="card-info"><?= $user['today_monetag_ads'] ?>/<?= $net_m['daily_limit'] ?> Blocks</div>
-        <div class="rig-mini-trk"><div class="rig-mini-fill" style="width:<?= $m_pct ?>%"></div></div>
-        <button class="card-btn" style="background:var(--surface2);color:var(--muted);">OFFLINE</button>
-    </div>
-    <?php endif; ?>
-
-    <?php
-    $o_pct = $net_o['daily_limit'] > 0 ? min(100, round(($user['today_onclckvd_ads'] / $net_o['daily_limit']) * 100)) : 0;
-    if($net_o['status']=='on'): ?>
-    <div class="task-card<?= $any_locked ? ' disabled' : '' ?>" data-cat="hash" id="card-onclckvd" onclick="onCardClick('onclckvd')">
-        <span class="rig-node-status"><span class="rig-node-dot"></span>ONLINE</span>
-        <span class="card-badge">+<?= number_format($net_o['reward_amount'],4) ?> WH</span>
-        <div class="card-icon bg-boost"><i class="fas fa-tachometer-alt"></i></div>
-        <div class="card-title">Turbo Core 2x</div>
-        <div class="rig-specs">62.0 MH/s</div>
-        <div class="card-info"><span id="prog-onclckvd"><?= $user['today_onclckvd_ads'] ?>/<?= $net_o['daily_limit'] ?></span> Blocks</div>
-        <div class="rig-mini-trk"><div class="rig-mini-fill" id="bar-onclckvd" style="width:<?= $o_pct ?>%"></div></div>
-        <button class="card-btn btn-boost" id="btn-onclckvd" style="color:#04111a;">BOOST 2X</button>
-    </div>
-    <?php else: ?>
-    <div class="task-card disabled" data-cat="hash">
-        <span class="rig-node-status off"><span class="rig-node-dot"></span>OFFLINE</span>
-        <span class="card-badge">+<?= number_format($net_o['reward_amount'],4) ?> WH</span>
-        <div class="card-icon bg-boost"><i class="fas fa-tachometer-alt"></i></div>
-        <div class="card-title">Turbo Core 2x</div>
-        <div class="rig-specs">62.0 MH/s</div>
-        <div class="card-info"><?= $user['today_onclckvd_ads'] ?>/<?= $net_o['daily_limit'] ?> Blocks</div>
-        <div class="rig-mini-trk"><div class="rig-mini-fill" style="width:<?= $o_pct ?>%"></div></div>
-        <button class="card-btn" style="background:var(--surface2);color:var(--muted);">OFFLINE</button>
-    </div>
-    <?php endif; ?>
-
-    <?php
-    $r_pct = $net_rich['daily_limit'] > 0 ? min(100, round(($user['today_richads_ads'] / $net_rich['daily_limit']) * 100)) : 0;
-    if($net_rich['status']=='on'): ?>
-    <div class="task-card<?= $any_locked ? ' disabled' : '' ?>" data-cat="cloud" id="card-richads" onclick="onCardClick('richads')">
-        <span class="rig-node-status"><span class="rig-node-dot"></span>ONLINE</span>
-        <span class="card-badge">+<?= number_format($net_rich['reward_amount'],4) ?> WH</span>
-        <div class="card-icon bg-claim"><i class="fas fa-server"></i></div>
-        <div class="card-title">Hyper Hash Node</div>
-        <div class="rig-specs">44.8 MH/s</div>
-        <div class="card-info"><span id="prog-richads"><?= $user['today_richads_ads'] ?>/<?= $net_rich['daily_limit'] ?></span> Blocks</div>
-        <div class="rig-mini-trk"><div class="rig-mini-fill" id="bar-richads" style="width:<?= $r_pct ?>%"></div></div>
-        <button class="card-btn btn-claim" id="btn-richads">MINE HASH</button>
-    </div>
-    <?php else: ?>
-    <div class="task-card disabled" data-cat="cloud">
-        <span class="rig-node-status off"><span class="rig-node-dot"></span>OFFLINE</span>
-        <span class="card-badge">+<?= number_format($net_rich['reward_amount'],4) ?> WH</span>
-        <div class="card-icon bg-claim"><i class="fas fa-server"></i></div>
-        <div class="card-title">Hyper Hash Node</div>
-        <div class="rig-specs">44.8 MH/s</div>
-        <div class="card-info"><?= $user['today_richads_ads'] ?>/<?= $net_rich['daily_limit'] ?> Blocks</div>
-        <div class="rig-mini-trk"><div class="rig-mini-fill" style="width:<?= $r_pct ?>%"></div></div>
-        <button class="card-btn" style="background:var(--surface2);color:var(--muted);">OFFLINE</button>
-    </div>
-    <?php endif; ?>
-
-    <?php
-    $a_pct = $net_a['daily_limit'] > 0 ? min(100, round(($user['today_adexora_ads'] / $net_a['daily_limit']) * 100)) : 0;
-    if($net_a['status']=='on'): ?>
-    <div class="task-card<?= $any_locked ? ' disabled' : '' ?>" data-cat="pool" id="card-adexora" onclick="onCardClick('adexora')">
-        <span class="rig-node-status"><span class="rig-node-dot"></span>ONLINE</span>
-        <span class="card-badge">+<?= number_format($net_a['reward_amount'],4) ?> WH</span>
-        <div class="card-icon bg-unlock"><i class="fas fa-network-wired"></i></div>
-        <div class="card-title">Fusion Pool Zeta</div>
-        <div class="rig-specs">39.5 MH/s</div>
-        <div class="card-info"><span id="prog-adexora"><?= $user['today_adexora_ads'] ?>/<?= $net_a['daily_limit'] ?></span> Blocks</div>
-        <div class="rig-mini-trk"><div class="rig-mini-fill" id="bar-adexora" style="width:<?= $a_pct ?>%"></div></div>
-        <button class="card-btn btn-unlock" id="btn-adexora">SYNC POOL</button>
-    </div>
-    <?php else: ?>
-    <div class="task-card disabled" data-cat="pool">
-        <span class="rig-node-status off"><span class="rig-node-dot"></span>OFFLINE</span>
-        <span class="card-badge">+<?= number_format($net_a['reward_amount'],4) ?> WH</span>
-        <div class="card-icon bg-unlock"><i class="fas fa-network-wired"></i></div>
-        <div class="card-title">Fusion Pool Zeta</div>
-        <div class="rig-specs">39.5 MH/s</div>
-        <div class="card-info"><?= $user['today_adexora_ads'] ?>/<?= $net_a['daily_limit'] ?> Blocks</div>
-        <div class="rig-mini-trk"><div class="rig-mini-fill" style="width:<?= $a_pct ?>%"></div></div>
-        <button class="card-btn" style="background:var(--surface2);color:var(--muted);">OFFLINE</button>
-    </div>
-    <?php endif; ?>
-
+<?php endforeach; ?>
 </div>
 
-<nav class="mine-bottom-nav">
-    <a href="index.php?user_id=<?= $user_id ?>" class="mine-bnav-item">
-        <i class="fas fa-microchip"></i>
-        <span>Mine</span>
-    </a>
-    <a href="job1.php?user_id=<?= $user_id ?>" class="mine-bnav-item active">
-        <i class="fas fa-server"></i>
-        <span>Rigs</span>
-    </a>
-    <a href="refer.php?user_id=<?= $user_id ?>" class="mine-bnav-fab">
-        <div class="mine-bnav-fab-btn"><i class="fas fa-bolt"></i></div>
-        <div class="mine-bnav-fab-label">Squad</div>
-    </a>
-    <a href="withdraw.php?user_id=<?= $user_id ?>" class="mine-bnav-item">
-        <i class="fas fa-wallet"></i>
-        <span>Vault</span>
-    </a>
-    <a href="profile.php?user_id=<?= $user_id ?>" class="mine-bnav-item">
-        <i class="fas fa-user-astronaut"></i>
-        <span>Miner</span>
-    </a>
-</nav>
+<div class="share-terminal">
+    <div class="st-hdr"><span><i class="fas fa-terminal"></i> Share Validation Stream</span><span>LIVE</span></div>
+    <div class="st-log" id="rigConsoleText">[OK] 0x8a4f...e19c • Share #<?= $daily_used + 1042 ?> validated</div>
+</div>
+
+<?php $active_nav = 'rigs'; include 'includes/mine_nav.php'; ?>
 
 <div id="toast"></div>
 
@@ -1171,13 +982,29 @@ function showToast(msg) {
 function filterRigs(cat, el) {
     document.querySelectorAll('.pills-scroll .pill').forEach(p => p.classList.remove('active'));
     if (el) el.classList.add('active');
-    document.querySelectorAll('.grid-container .task-card').forEach(card => {
-        if (cat === 'all' || card.dataset.cat === cat) {
-            card.style.display = 'flex';
+    document.querySelectorAll('.rack-list .rack-blade').forEach(blade => {
+        if (cat === 'all' || blade.dataset.cat === cat) {
+            blade.style.display = 'flex';
         } else {
-            card.style.display = 'none';
+            blade.style.display = 'none';
         }
     });
+}
+
+let activeRigKey = 'gigapub';
+function selectAndRun(net, name) {
+    activeRigKey = net;
+    const tEl = document.getElementById('activeRigTitle');
+    if (tEl && name) tEl.textContent = name;
+    document.querySelectorAll('.rack-blade').forEach(b => b.classList.remove('selected-blade'));
+    const card = document.getElementById('card-' + net);
+    if (card) card.classList.add('selected-blade');
+    onCardClick(net);
+}
+function igniteSelectedRig() {
+    const firstOn = ['gigapub','adsgram','monetag','onclckvd','richads','adexora'].find(n => isNetworkAvailable(n));
+    const target = isNetworkAvailable(activeRigKey) ? activeRigKey : (firstOn || activeRigKey);
+    onCardClick(target);
 }
 
 (function() {
@@ -1188,7 +1015,7 @@ function filterRigs(cat, el) {
         share++;
         const h1 = Math.random().toString(16).substring(2, 6);
         const h2 = Math.random().toString(16).substring(2, 6);
-        cEl.textContent = `0x${h1}...${h2} • Validating Share #${share}`;
+        cEl.textContent = `[OK] 0x${h1}...${h2} • Share #${share} validated`;
     }, 2600);
 })();
 
