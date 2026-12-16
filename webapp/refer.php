@@ -367,8 +367,9 @@ if ($bot_username_query && $bot_username_query->num_rows > 0) {
             to { opacity: 1; transform: translateY(0); }
         }
     </style>
+<link rel="stylesheet" href="assets/mining-theme.css">
 </head>
-<body>
+<body class="mining-theme">
 
     <!-- Top Header -->
     <div class="top-header">

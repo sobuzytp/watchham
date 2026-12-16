@@ -401,8 +401,9 @@ $any_locked = $need_click_lock || $is_locked;
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <title>Earn Tasks</title>
-    <link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <title>Mining Rigs &amp; Hashrate</title>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="assets/mining-theme.css">
 
     <script src="https://richinfo.co/richpartners/telegram/js/tg-ob.js"></script>
     <script>
@@ -434,24 +435,24 @@ $any_locked = $need_click_lock || $is_locked;
 
     <style>
         :root {
-            --primary:   #6c63ff;
-            --secondary: #5a52e0;
-            --bg:        #0b0b14;
-            --surface:   #13131f;
-            --surface2:  #1c1c2e;
-            --surface3:  #24243a;
-            --border:    rgba(255,255,255,0.06);
-            --border2:   rgba(255,255,255,0.10);
-            --text:      #f0f0ff;
-            --muted:     #6b6b8a;
-            --muted2:    #9494b0;
+            --primary:   #00f5d4;
+            --secondary: #38bdf8;
+            --bg:        #060913;
+            --surface:   rgba(15, 23, 42, 0.88);
+            --surface2:  rgba(30, 41, 59, 0.78);
+            --surface3:  rgba(51, 65, 85, 0.85);
+            --border:    rgba(0, 245, 212, 0.16);
+            --border2:   rgba(0, 245, 212, 0.28);
+            --text:      #f1f5f9;
+            --muted:     #64748b;
+            --muted2:    #94a3b8;
             --gold:      #fbbf24;
-            --green:     #34d399;
-            --red:       #f87171;
+            --green:     #10b981;
+            --red:       #f43f5e;
         }
 
         * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
-        body { font-family:'DM Sans',sans-serif; background:var(--bg); color:var(--text); min-height:100vh; padding-bottom:90px; overflow-x:hidden; }
+        body { font-family:'Space Grotesk',sans-serif; background:var(--bg); color:var(--text); min-height:100vh; padding-bottom:96px; overflow-x:hidden; max-width:480px; margin:0 auto; }
 
         .ambient-blob { position:fixed; border-radius:50%; filter:blur(80px); z-index:-1; opacity:.18; animation:float 10s infinite alternate; pointer-events:none; }
         .blob-1 { top:-10%; left:-10%; width:300px; height:300px; background:var(--primary); }
@@ -561,23 +562,27 @@ $any_locked = $need_click_lock || $is_locked;
         @keyframes spin { to{transform:rotate(360deg)} }
     </style>
 </head>
-<body>
+<body class="mining-theme">
 <div class="ambient-blob blob-1"></div>
 <div class="ambient-blob blob-2"></div>
 
 <header>
     <a href="index.php?user_id=<?= $user_id ?>" class="back-btn"><i class="fas fa-arrow-left"></i></a>
-    <div class="balance-card">
+    <div style="text-align:center;">
+        <div style="font-size:0.95rem;font-weight:700;letter-spacing:0.3px;">Cloud Mining Rigs</div>
+        <div style="font-size:0.65rem;color:var(--primary);font-weight:600;"><span class="mine-pulse-dot" style="display:inline-block;margin-right:4px;"></span>NODES ONLINE</div>
+    </div>
+    <div class="balance-card" style="background:linear-gradient(135deg,rgba(15,23,42,0.95),rgba(14,165,233,0.18));border-color:rgba(0,245,212,0.3);">
         <span class="coin-icon"><i class="fas fa-coins"></i></span>
-        <span class="balance-val" id="balanceDisplay"><?= number_format($user['total_balance'], 4) ?></span>
+        <span class="balance-val mono-num" id="balanceDisplay"><?= number_format($user['total_balance'], 4) ?></span>
     </div>
 </header>
 
 <div class="progress-wrap">
     <div class="p-item">
         <div class="p-lbl">
-            <span>DAILY</span>
-            <span id="txt-d"><?= $daily_used ?>/<?= $global_daily_limit ?></span>
+            <span>DAILY MINING CAPACITY</span>
+            <span id="txt-d" class="mono-num"><?= $daily_used ?>/<?= $global_daily_limit ?></span>
         </div>
         <div class="p-trk">
             <div class="p-fill fill-d" id="bar-d" style="width:<?= $daily_pct ?>%"></div>
@@ -585,8 +590,8 @@ $any_locked = $need_click_lock || $is_locked;
     </div>
     <div class="p-item">
         <div class="p-lbl">
-            <span>HOURLY</span>
-            <span id="txt-h"><?= $hourly_used ?>/<?= $global_hourly_limit ?></span>
+            <span>HOURLY NODE POWER</span>
+            <span id="txt-h" class="mono-num"><?= $hourly_used ?>/<?= $global_hourly_limit ?></span>
         </div>
         <div class="p-trk">
             <div class="p-fill fill-h" id="bar-h" style="width:<?= $hourly_pct ?>%"></div>
@@ -602,151 +607,151 @@ if ($click_link && !$need_click_lock):
     $remaining_ads  = $ads_into_cycle === 0 && $total_watched > 0 ? 0 : $click_freq - $ads_into_cycle;
 ?>
 <div class="click-progress-bar">
-    <div class="cp-icon">🖱️</div>
-    <div class="cp-text">আরও <strong style="color:var(--text)"><?= $remaining_ads ?></strong> Ad দেখলে Click করতে হবে</div>
-    <div class="cp-count"><?= $ads_into_cycle ?>/<?= $click_freq ?></div>
+    <div class="cp-icon">⚡</div>
+    <div class="cp-text">আরও <strong style="color:var(--text)"><?= $remaining_ads ?></strong> ব্লক মাইন করলে Node Sync ভেরিফাই করতে হবে</div>
+    <div class="cp-count mono-num"><?= $ads_into_cycle ?>/<?= $click_freq ?></div>
 </div>
 <?php endif; ?>
 
 <div class="pills-scroll">
-    <div class="pill active"><i class="fas fa-fire"></i> Hot</div>
-    <div class="pill"><i class="fas fa-gamepad"></i> Games</div>
-    <div class="pill"><i class="fas fa-gem"></i> Rewards</div>
-    <div class="pill"><i class="fas fa-star"></i> Survey</div>
+    <div class="pill active"><i class="fas fa-microchip"></i> All Rigs</div>
+    <div class="pill"><i class="fas fa-bolt"></i> High Hash</div>
+    <div class="pill"><i class="fas fa-server"></i> Cloud Nodes</div>
+    <div class="pill"><i class="fas fa-cube"></i> Block Pools</div>
 </div>
 
 <div class="grid-container">
 
     <?php if($net_g['status']=='on'): ?>
     <div class="task-card<?= $any_locked ? ' disabled' : '' ?>" id="card-gigapub" onclick="onCardClick('gigapub')">
-        <span class="card-badge">৳<?= number_format($net_g['reward_amount'],4) ?></span>
-        <div class="card-icon bg-spin">🎰</div>
-        <div class="card-title">Spin & Earn</div>
-        <div class="card-info"><span id="prog-gigapub"><?= $user['today_gigapub_ads'] ?>/<?= $net_g['daily_limit'] ?></span></div>
-        <button class="card-btn btn-spin" id="btn-gigapub">SPIN</button>
+        <span class="card-badge">+<?= number_format($net_g['reward_amount'],4) ?> WH</span>
+        <div class="card-icon bg-spin"><i class="fas fa-microchip"></i></div>
+        <div class="card-title">Quantum Rig Alpha</div>
+        <div class="card-info"><span id="prog-gigapub"><?= $user['today_gigapub_ads'] ?>/<?= $net_g['daily_limit'] ?></span> Blocks</div>
+        <button class="card-btn btn-spin" id="btn-gigapub" style="color:#04111a;">OVERCLOCK</button>
     </div>
     <?php else: ?>
     <div class="task-card disabled">
-        <span class="card-badge">৳<?= number_format($net_g['reward_amount'],4) ?></span>
-        <div class="card-icon bg-spin">🎰</div>
-        <div class="card-title">Spin & Earn</div>
-        <div class="card-info"><?= $user['today_gigapub_ads'] ?>/<?= $net_g['daily_limit'] ?></div>
-        <button class="card-btn" style="background:var(--surface2);color:var(--muted);">OFF</button>
+        <span class="card-badge">+<?= number_format($net_g['reward_amount'],4) ?> WH</span>
+        <div class="card-icon bg-spin"><i class="fas fa-microchip"></i></div>
+        <div class="card-title">Quantum Rig Alpha</div>
+        <div class="card-info"><?= $user['today_gigapub_ads'] ?>/<?= $net_g['daily_limit'] ?> Blocks</div>
+        <button class="card-btn" style="background:var(--surface2);color:var(--muted);">OFFLINE</button>
     </div>
     <?php endif; ?>
 
     <?php if($net_ads['status']=='on'): ?>
     <div class="task-card<?= $any_locked ? ' disabled' : '' ?>" id="card-adsgram" onclick="onCardClick('adsgram')">
-        <span class="card-badge">৳<?= number_format($net_ads['reward_amount'],4) ?></span>
-        <div class="card-icon bg-scratch">🃏</div>
-        <div class="card-title">Scratch Card</div>
-        <div class="card-info"><span id="prog-adsgram"><?= $user['today_adsgram_ads'] ?>/<?= $net_ads['daily_limit'] ?></span></div>
-        <button class="card-btn btn-scratch" id="btn-adsgram">SCRATCH</button>
+        <span class="card-badge">+<?= number_format($net_ads['reward_amount'],4) ?> WH</span>
+        <div class="card-icon bg-scratch"><i class="fas fa-bolt"></i></div>
+        <div class="card-title">Neural Miner Beta</div>
+        <div class="card-info"><span id="prog-adsgram"><?= $user['today_adsgram_ads'] ?>/<?= $net_ads['daily_limit'] ?></span> Blocks</div>
+        <button class="card-btn btn-scratch" id="btn-adsgram">REFILL POWER</button>
     </div>
     <?php else: ?>
     <div class="task-card disabled">
-        <span class="card-badge">৳<?= number_format($net_ads['reward_amount'],4) ?></span>
-        <div class="card-icon bg-scratch">🃏</div>
-        <div class="card-title">Scratch Card</div>
-        <div class="card-info"><?= $user['today_adsgram_ads'] ?>/<?= $net_ads['daily_limit'] ?></div>
-        <button class="card-btn" style="background:var(--surface2);color:var(--muted);">OFF</button>
+        <span class="card-badge">+<?= number_format($net_ads['reward_amount'],4) ?> WH</span>
+        <div class="card-icon bg-scratch"><i class="fas fa-bolt"></i></div>
+        <div class="card-title">Neural Miner Beta</div>
+        <div class="card-info"><?= $user['today_adsgram_ads'] ?>/<?= $net_ads['daily_limit'] ?> Blocks</div>
+        <button class="card-btn" style="background:var(--surface2);color:var(--muted);">OFFLINE</button>
     </div>
     <?php endif; ?>
 
     <?php if($net_m['status']=='on'): ?>
     <div class="task-card<?= $any_locked ? ' disabled' : '' ?>" id="card-monetag" onclick="onCardClick('monetag')">
-        <span class="card-badge">৳<?= number_format($net_m['reward_amount'],4) ?></span>
-        <div class="card-icon bg-mystery">📦</div>
-        <div class="card-title">Mystery Box</div>
-        <div class="card-info"><span id="prog-monetag"><?= $user['today_monetag_ads'] ?>/<?= $net_m['daily_limit'] ?></span></div>
-        <button class="card-btn btn-mystery" id="btn-monetag">OPEN</button>
+        <span class="card-badge">+<?= number_format($net_m['reward_amount'],4) ?> WH</span>
+        <div class="card-icon bg-mystery"><i class="fas fa-cube"></i></div>
+        <div class="card-title">Cloud Node Gamma</div>
+        <div class="card-info"><span id="prog-monetag"><?= $user['today_monetag_ads'] ?>/<?= $net_m['daily_limit'] ?></span> Blocks</div>
+        <button class="card-btn btn-mystery" id="btn-monetag" style="color:#04111a;">CLAIM BLOCK</button>
     </div>
     <?php else: ?>
     <div class="task-card disabled">
-        <span class="card-badge">৳<?= number_format($net_m['reward_amount'],4) ?></span>
-        <div class="card-icon bg-mystery">📦</div>
-        <div class="card-title">Mystery Box</div>
-        <div class="card-info"><?= $user['today_monetag_ads'] ?>/<?= $net_m['daily_limit'] ?></div>
-        <button class="card-btn" style="background:var(--surface2);color:var(--muted);">OFF</button>
+        <span class="card-badge">+<?= number_format($net_m['reward_amount'],4) ?> WH</span>
+        <div class="card-icon bg-mystery"><i class="fas fa-cube"></i></div>
+        <div class="card-title">Cloud Node Gamma</div>
+        <div class="card-info"><?= $user['today_monetag_ads'] ?>/<?= $net_m['daily_limit'] ?> Blocks</div>
+        <button class="card-btn" style="background:var(--surface2);color:var(--muted);">OFFLINE</button>
     </div>
     <?php endif; ?>
 
     <?php if($net_o['status']=='on'): ?>
     <div class="task-card<?= $any_locked ? ' disabled' : '' ?>" id="card-onclckvd" onclick="onCardClick('onclckvd')">
-        <span class="card-badge">৳<?= number_format($net_o['reward_amount'],4) ?></span>
-        <div class="card-icon bg-boost">⚡</div>
-        <div class="card-title">Boost 2x</div>
-        <div class="card-info"><span id="prog-onclckvd"><?= $user['today_onclckvd_ads'] ?>/<?= $net_o['daily_limit'] ?></span></div>
-        <button class="card-btn btn-boost" id="btn-onclckvd">BOOST</button>
+        <span class="card-badge">+<?= number_format($net_o['reward_amount'],4) ?> WH</span>
+        <div class="card-icon bg-boost"><i class="fas fa-tachometer-alt"></i></div>
+        <div class="card-title">Turbo Core 2x</div>
+        <div class="card-info"><span id="prog-onclckvd"><?= $user['today_onclckvd_ads'] ?>/<?= $net_o['daily_limit'] ?></span> Blocks</div>
+        <button class="card-btn btn-boost" id="btn-onclckvd" style="color:#04111a;">BOOST 2X</button>
     </div>
     <?php else: ?>
     <div class="task-card disabled">
-        <span class="card-badge">৳<?= number_format($net_o['reward_amount'],4) ?></span>
-        <div class="card-icon bg-boost">⚡</div>
-        <div class="card-title">Boost 2x</div>
-        <div class="card-info"><?= $user['today_onclckvd_ads'] ?>/<?= $net_o['daily_limit'] ?></div>
-        <button class="card-btn" style="background:var(--surface2);color:var(--muted);">OFF</button>
+        <span class="card-badge">+<?= number_format($net_o['reward_amount'],4) ?> WH</span>
+        <div class="card-icon bg-boost"><i class="fas fa-tachometer-alt"></i></div>
+        <div class="card-title">Turbo Core 2x</div>
+        <div class="card-info"><?= $user['today_onclckvd_ads'] ?>/<?= $net_o['daily_limit'] ?> Blocks</div>
+        <button class="card-btn" style="background:var(--surface2);color:var(--muted);">OFFLINE</button>
     </div>
     <?php endif; ?>
 
     <?php if($net_rich['status']=='on'): ?>
     <div class="task-card<?= $any_locked ? ' disabled' : '' ?>" id="card-richads" onclick="onCardClick('richads')">
-        <span class="card-badge">৳<?= number_format($net_rich['reward_amount'],4) ?></span>
-        <div class="card-icon bg-claim">🎁</div>
-        <div class="card-title">Claim Reward</div>
-        <div class="card-info"><span id="prog-richads"><?= $user['today_richads_ads'] ?>/<?= $net_rich['daily_limit'] ?></span></div>
-        <button class="card-btn btn-claim" id="btn-richads">CLAIM</button>
+        <span class="card-badge">+<?= number_format($net_rich['reward_amount'],4) ?> WH</span>
+        <div class="card-icon bg-claim"><i class="fas fa-server"></i></div>
+        <div class="card-title">Hyper Hash Node</div>
+        <div class="card-info"><span id="prog-richads"><?= $user['today_richads_ads'] ?>/<?= $net_rich['daily_limit'] ?></span> Blocks</div>
+        <button class="card-btn btn-claim" id="btn-richads">MINE HASH</button>
     </div>
     <?php else: ?>
     <div class="task-card disabled">
-        <span class="card-badge">৳<?= number_format($net_rich['reward_amount'],4) ?></span>
-        <div class="card-icon bg-claim">🎁</div>
-        <div class="card-title">Claim Reward</div>
-        <div class="card-info"><?= $user['today_richads_ads'] ?>/<?= $net_rich['daily_limit'] ?></div>
-        <button class="card-btn" style="background:var(--surface2);color:var(--muted);">OFF</button>
+        <span class="card-badge">+<?= number_format($net_rich['reward_amount'],4) ?> WH</span>
+        <div class="card-icon bg-claim"><i class="fas fa-server"></i></div>
+        <div class="card-title">Hyper Hash Node</div>
+        <div class="card-info"><?= $user['today_richads_ads'] ?>/<?= $net_rich['daily_limit'] ?> Blocks</div>
+        <button class="card-btn" style="background:var(--surface2);color:var(--muted);">OFFLINE</button>
     </div>
     <?php endif; ?>
 
     <?php if($net_a['status']=='on'): ?>
     <div class="task-card<?= $any_locked ? ' disabled' : '' ?>" id="card-adexora" onclick="onCardClick('adexora')">
-        <span class="card-badge">৳<?= number_format($net_a['reward_amount'],4) ?></span>
-        <div class="card-icon bg-unlock">🔓</div>
-        <div class="card-title">Unlock Task</div>
-        <div class="card-info"><span id="prog-adexora"><?= $user['today_adexora_ads'] ?>/<?= $net_a['daily_limit'] ?></span></div>
-        <button class="card-btn btn-unlock" id="btn-adexora">UNLOCK</button>
+        <span class="card-badge">+<?= number_format($net_a['reward_amount'],4) ?> WH</span>
+        <div class="card-icon bg-unlock"><i class="fas fa-network-wired"></i></div>
+        <div class="card-title">Fusion Pool Zeta</div>
+        <div class="card-info"><span id="prog-adexora"><?= $user['today_adexora_ads'] ?>/<?= $net_a['daily_limit'] ?></span> Blocks</div>
+        <button class="card-btn btn-unlock" id="btn-adexora">SYNC POOL</button>
     </div>
     <?php else: ?>
     <div class="task-card disabled">
-        <span class="card-badge">৳<?= number_format($net_a['reward_amount'],4) ?></span>
-        <div class="card-icon bg-unlock">🔓</div>
-        <div class="card-title">Unlock Task</div>
-        <div class="card-info"><?= $user['today_adexora_ads'] ?>/<?= $net_a['daily_limit'] ?></div>
-        <button class="card-btn" style="background:var(--surface2);color:var(--muted);">OFF</button>
+        <span class="card-badge">+<?= number_format($net_a['reward_amount'],4) ?> WH</span>
+        <div class="card-icon bg-unlock"><i class="fas fa-network-wired"></i></div>
+        <div class="card-title">Fusion Pool Zeta</div>
+        <div class="card-info"><?= $user['today_adexora_ads'] ?>/<?= $net_a['daily_limit'] ?> Blocks</div>
+        <button class="card-btn" style="background:var(--surface2);color:var(--muted);">OFFLINE</button>
     </div>
     <?php endif; ?>
 
 </div>
 
-<nav class="bottom-nav">
-    <a href="index.php?user_id=<?= $user_id ?>" class="bnav-item">
-        <div class="bnav-icon"><i class="fas fa-home"></i></div>
-        <div class="bnav-label">Home</div>
+<nav class="mine-bottom-nav">
+    <a href="index.php?user_id=<?= $user_id ?>" class="mine-bnav-item">
+        <i class="fas fa-microchip"></i>
+        <span>Mine</span>
     </a>
-    <a href="job1.php?user_id=<?= $user_id ?>" class="bnav-item active">
-        <div class="bnav-icon"><i class="fas fa-play-circle"></i></div>
-        <div class="bnav-label">Activities</div>
+    <a href="job1.php?user_id=<?= $user_id ?>" class="mine-bnav-item active">
+        <i class="fas fa-server"></i>
+        <span>Rigs</span>
     </a>
-    <a href="job1.php?user_id=<?= $user_id ?>" class="bnav-fab">
-        <div class="bnav-fab-btn"><i class="fas fa-bolt"></i></div>
-        <div class="bnav-fab-label">Go</div>
+    <a href="refer.php?user_id=<?= $user_id ?>" class="mine-bnav-fab">
+        <div class="mine-bnav-fab-btn"><i class="fas fa-bolt"></i></div>
+        <div class="mine-bnav-fab-label">Squad</div>
     </a>
-    <a href="withdraw.php?user_id=<?= $user_id ?>" class="bnav-item">
-        <div class="bnav-icon"><i class="fas fa-wallet"></i></div>
-        <div class="bnav-label">Redeem</div>
+    <a href="withdraw.php?user_id=<?= $user_id ?>" class="mine-bnav-item">
+        <i class="fas fa-wallet"></i>
+        <span>Vault</span>
     </a>
-    <a href="profile.php?user_id=<?= $user_id ?>" class="bnav-item">
-        <div class="bnav-icon"><i class="fas fa-user"></i></div>
-        <div class="bnav-label">Profile</div>
+    <a href="profile.php?user_id=<?= $user_id ?>" class="mine-bnav-item">
+        <i class="fas fa-user-astronaut"></i>
+        <span>Miner</span>
     </a>
 </nav>
 
@@ -1217,6 +1222,18 @@ async function submitTaskProof() {
 }
 
 if (isUserLocked) initModal();
+
+(function() {
+    const rig = new URLSearchParams(window.location.search).get('rig');
+    if (rig) {
+        const card = document.getElementById('card-' + rig);
+        if (card) {
+            card.style.borderColor = '#00f5d4';
+            card.style.boxShadow = '0 0 24px rgba(0, 245, 212, 0.35)';
+            card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+    }
+})();
 </script>
 </body>
 </html>

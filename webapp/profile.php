@@ -322,8 +322,9 @@ if (!$user) {
         }
 
     </style>
+<link rel="stylesheet" href="assets/mining-theme.css">
 </head>
-<body>
+<body class="mining-theme">
 
 <div class="app-wrapper">
     <div class="header">

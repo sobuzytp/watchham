@@ -1,0 +1,221 @@
+/* WatchHam Cloud Mining UI Theme */
+@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap');
+
+:root {
+    --mine-bg: #060913;
+    --mine-bg-2: #0c1222;
+    --mine-surface: rgba(15, 23, 42, 0.86);
+    --mine-surface-solid: #0f172a;
+    --mine-surface-2: rgba(30, 41, 59, 0.72);
+    --mine-border: rgba(0, 245, 212, 0.16);
+    --mine-border-soft: rgba(148, 163, 184, 0.14);
+    --mine-cyan: #00f5d4;
+    --mine-blue: #38bdf8;
+    --mine-emerald: #10b981;
+    --mine-gold: #fbbf24;
+    --mine-rose: #f43f5e;
+    --mine-text: #f1f5f9;
+    --mine-muted: #94a3b8;
+    --mine-muted-2: #64748b;
+    --mine-glow: 0 0 24px rgba(0, 245, 212, 0.18);
+}
+
+* {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+}
+
+body.mining-theme {
+    font-family: 'Space Grotesk', -apple-system, BlinkMacSystemFont, sans-serif !important;
+    background-color: var(--mine-bg) !important;
+    background-image:
+        radial-gradient(circle at 20% 10%, rgba(0, 245, 212, 0.10), transparent 40%),
+        radial-gradient(circle at 85% 25%, rgba(56, 189, 248, 0.10), transparent 45%),
+        linear-gradient(rgba(0, 245, 212, 0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0, 245, 212, 0.03) 1px, transparent 1px) !important;
+    background-size: 100% 100%, 100% 100%, 26px 26px, 26px 26px !important;
+    color: var(--mine-text) !important;
+    min-height: 100vh;
+}
+
+.mono-num {
+    font-family: 'JetBrains Mono', monospace;
+    font-variant-numeric: tabular-nums;
+}
+
+/* Mining Topbar */
+.mine-topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 16px;
+    background: rgba(6, 9, 19, 0.85);
+    backdrop-filter: blur(14px);
+    border-bottom: 1px solid var(--mine-border);
+    position: sticky;
+    top: 0;
+    z-index: 40;
+}
+
+.mine-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 700;
+    font-size: 1.05rem;
+    letter-spacing: 0.3px;
+    color: var(--mine-text);
+}
+
+.mine-brand-badge {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    background: linear-gradient(135deg, rgba(0, 245, 212, 0.2), rgba(56, 189, 248, 0.2));
+    border: 1px solid rgba(0, 245, 212, 0.35);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--mine-cyan);
+    box-shadow: var(--mine-glow);
+}
+
+.mine-status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 600;
+    background: rgba(16, 185, 129, 0.14);
+    border: 1px solid rgba(16, 185, 129, 0.35);
+    color: #34d399;
+}
+
+.mine-pulse-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #10b981;
+    box-shadow: 0 0 8px #10b981;
+    animation: minePulse 1.6s infinite ease-in-out;
+}
+
+@keyframes minePulse {
+    0%, 100% { transform: scale(1); opacity: 1; }
+    50% { transform: scale(1.45); opacity: 0.55; }
+}
+
+@keyframes mineSpinSlow {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+}
+
+@keyframes mineSpinRev {
+    from { transform: rotate(360deg); }
+    to { transform: rotate(0deg); }
+}
+
+/* Shared Mining Bottom Nav */
+.mine-bottom-nav {
+    position: fixed;
+    bottom: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 100%;
+    max-width: 480px;
+    background: rgba(8, 13, 26, 0.94);
+    backdrop-filter: blur(18px);
+    border-top: 1px solid var(--mine-border);
+    display: flex;
+    align-items: center;
+    justify-content: space-around;
+    padding: 8px 6px calc(10px + env(safe-area-inset-bottom));
+    z-index: 60;
+}
+
+.mine-bnav-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    text-decoration: none;
+    color: var(--mine-muted);
+    font-size: 0.7rem;
+    font-weight: 600;
+    padding: 4px 10px;
+    border-radius: 12px;
+    transition: all 0.2s ease;
+}
+
+.mine-bnav-item i {
+    font-size: 1.08rem;
+}
+
+.mine-bnav-item.active,
+.mine-bnav-item:hover {
+    color: var(--mine-cyan);
+}
+
+.mine-bnav-fab {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-decoration: none;
+    margin-top: -22px;
+}
+
+.mine-bnav-fab-btn {
+    width: 50px;
+    height: 50px;
+    border-radius: 16px;
+    background: linear-gradient(135deg, #00f5d4, #0ea5e9);
+    color: #04111a;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.25rem;
+    box-shadow: 0 8px 22px rgba(0, 245, 212, 0.35);
+    border: 2px solid rgba(255, 255, 255, 0.25);
+    transition: transform 0.2s ease;
+}
+
+.mine-bnav-fab-btn:active {
+    transform: scale(0.92);
+}
+
+.mine-bnav-fab-label {
+    font-size: 0.68rem;
+    font-weight: 700;
+    color: var(--mine-cyan);
+    margin-top: 3px;
+}
+
+/* Generic Mining Overrides for Secondary Pages */
+body.mining-theme .card,
+body.mining-theme .box,
+body.mining-theme .panel,
+body.mining-theme .container-card,
+body.mining-theme .glass-card,
+body.mining-theme .stat-card,
+body.mining-theme .task-card,
+body.mining-theme .method-card,
+body.mining-theme .history-item,
+body.mining-theme .notice-card {
+    background: var(--mine-surface) !important;
+    border: 1px solid var(--mine-border) !important;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35) !important;
+}
+
+body.mining-theme .bottom-nav {
+    background: rgba(8, 13, 26, 0.94) !important;
+    border-top: 1px solid var(--mine-border) !important;
+    backdrop-filter: blur(18px);
+}
+
+body.mining-theme .bnav-item.active,
+body.mining-theme .bnav-item.active .bnav-label,
+body.mining-theme .bnav-item.active .bnav-icon {
+    color: var(--mine-cyan) !important;
+}

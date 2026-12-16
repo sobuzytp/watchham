@@ -290,8 +290,9 @@ $site_title = $texts['site_title'] ?? 'WatchHam';
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title><?php echo htmlspecialchars($site_title); ?></title>
-<link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"/>
+<link rel="stylesheet" href="assets/mining-theme.css"/>
 
 
 
@@ -315,724 +316,267 @@ $site_title = $texts['site_title'] ?? 'WatchHam';
 
 <style>
 :root {
-    --primary:   <?php echo htmlspecialchars($primary); ?>;
-    --secondary: <?php echo htmlspecialchars($secondary); ?>;
-    --bg:        #0b0b14;
-    --surface:   #13131f;
-    --surface2:  #1c1c2e;
-    --surface3:  #24243a;
-    --border:    rgba(255,255,255,0.06);
-    --border2:   rgba(255,255,255,0.10);
-    --text:      #f0f0ff;
-    --muted:     #6b6b8a;
-    --muted2:    #9494b0;
+    --primary:   #00f5d4;
+    --secondary: #38bdf8;
+    --bg:        #060913;
+    --surface:   rgba(15, 23, 42, 0.88);
+    --surface2:  rgba(30, 41, 59, 0.72);
+    --border:    rgba(0, 245, 212, 0.16);
+    --border2:   rgba(148, 163, 184, 0.18);
+    --text:      #f1f5f9;
+    --muted:     #64748b;
+    --muted2:    #94a3b8;
     --gold:      #fbbf24;
-    --green:     #34d399;
-    --red:       #f87171;
+    --green:     #10b981;
+    --red:       #f43f5e;
 }
-
-* { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
-
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
 body {
-    font-family: 'DM Sans', sans-serif;
+    font-family: 'Space Grotesk', sans-serif;
     background: var(--bg);
     color: var(--text);
     min-height: 100vh;
-    overflow: hidden;
-    position: relative;
+    overflow-x: hidden;
 }
+a { text-decoration: none; color: inherit; }
 
-/* ─── AMBIENT BLOBS ─────────────────────────────── */
-.blob {
-    position: fixed;
-    border-radius: 50%;
-    filter: blur(80px);
-    opacity: 0.18;
-    pointer-events: none;
-    z-index: 0;
-}
-.blob-1 { width:280px; height:280px; background:var(--primary); top:-60px; left:-60px; }
-.blob-2 { width:200px; height:200px; background:#06b6d4; bottom:80px; right:-50px; }
-.blob-3 { width:160px; height:160px; background:#ec4899; top:45%; left:60%; transform:translate(-50%,-50%); }
-
-/* ─── APP SHELL ─────────────────────────────────── */
 .app {
-    position: relative;
-    z-index: 1;
-    width: 100%;
-    max-width: 480px;
-    margin: 0 auto;
-    height: 100dvh;
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
+    max-width: 480px; margin: 0 auto; position: relative; z-index: 2;
+    height: 100dvh; max-height: 100dvh; display: flex; flex-direction: column;
+    overflow: hidden; padding-bottom: 72px;
 }
-
-/* ─── TOP BAR ───────────────────────────────────── */
-.topbar {
-    flex-shrink: 0;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 14px 20px 10px;
-}
-.tb-logo {
-    font-family: 'Syne', sans-serif;
-    font-size: 1.35rem;
-    font-weight: 800;
-    letter-spacing: -0.5px;
-    background: linear-gradient(120deg, var(--primary), #06b6d4);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-}
-.tb-right { display:flex; gap:8px; align-items:center; }
-.tb-btn {
-    width: 36px; height: 36px;
-    border-radius: 10px;
-    background: var(--surface2);
-    border: 1px solid var(--border2);
-    color: var(--muted2);
-    font-size: 0.9rem;
-    display: flex; align-items:center; justify-content:center;
-    cursor: pointer;
-    transition: background 0.2s, color 0.2s;
-    position: relative;
-    text-decoration: none;
-}
-.tb-btn:active { background: var(--surface3); }
-.tb-notif-dot {
-    width: 7px; height: 7px;
-    background: var(--red);
-    border-radius: 50%;
-    position: absolute;
-    top: 6px; right: 6px;
-    border: 1px solid var(--surface2);
-}
-
-/* ─── MARQUEE STRIP ─────────────────────────────── */
-.marquee-strip {
-    flex-shrink: 0;
-    background: linear-gradient(90deg, rgba(108,99,255,0.12), rgba(6,182,212,0.08));
-    border-top: 1px solid var(--border);
-    border-bottom: 1px solid var(--border);
-    padding: 7px 0;
-    font-size: 0.78rem;
-    color: var(--muted2);
-    overflow: hidden;
-    white-space: nowrap;
-}
-.marquee-strip marquee { display:block; }
-
-/* ─── HERO / WALLET ─────────────────────────────── */
-.hero {
-    flex-shrink: 0;
-    margin: 14px 18px 0;
-    background: linear-gradient(135deg, #1a1040 0%, #0d1f35 100%);
-    border: 1px solid rgba(108,99,255,0.25);
-    border-radius: 22px;
-    padding: 18px 20px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    overflow: hidden;
-    position: relative;
-}
-.hero::before {
-    content: '';
-    position: absolute;
-    width: 160px; height: 160px;
-    border-radius: 50%;
-    background: radial-gradient(circle, rgba(108,99,255,0.25), transparent 70%);
-    top: -40px; right: -30px;
-    pointer-events: none;
-}
-.hero-left {}
-.hero-greeting {
-    font-size: 0.75rem;
-    color: var(--muted2);
-    margin-bottom: 2px;
-    text-transform: uppercase;
-    letter-spacing: 0.8px;
-}
-.hero-name {
-    font-family: 'Syne', sans-serif;
-    font-size: 1.15rem;
-    font-weight: 700;
-    color: var(--text);
-    margin-bottom: 10px;
-}
-.hero-balance-label {
-    font-size: 0.7rem;
-    color: var(--muted);
-    text-transform: uppercase;
-    letter-spacing: 1px;
-}
-.hero-balance-val {
-    font-family: 'Syne', sans-serif;
-    font-size: 1.8rem;
-    font-weight: 800;
-    color: #fff;
-    line-height: 1;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-}
-.hero-balance-val .coin-icon {
-    font-size: 1.2rem;
-    color: var(--gold);
-}
-.hero-right { display:flex; flex-direction:column; align-items:center; gap:6px; }
-.hero-avatar {
-    width: 54px; height: 54px;
-    border-radius: 16px;
-    object-fit: cover;
-    border: 2px solid rgba(108,99,255,0.4);
-    display: block;
-}
-.hero-username {
-    font-size: 0.7rem;
-    color: var(--muted);
-    text-align: center;
-    max-width: 70px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-.hero-badge {
-    display: flex; align-items:center; gap:4px;
-    background: rgba(52,211,153,0.12);
-    border: 1px solid rgba(52,211,153,0.25);
-    border-radius: 20px;
-    padding: 3px 8px;
-    font-size: 0.65rem;
-    color: var(--green);
-    font-weight: 600;
-}
-
-/* ─── SECTION LABEL ─────────────────────────────── */
-.sec-label {
-    flex-shrink: 0;
-    padding: 14px 20px 6px;
-    font-size: 0.68rem;
-    color: var(--muted);
-    text-transform: uppercase;
-    letter-spacing: 1.5px;
-    font-weight: 600;
-}
-
-/* ─── SCROLL AREA ───────────────────────────────── */
 .scroll-area {
-    flex: 1;
-    overflow-y: auto;
-    padding: 0 18px 16px;
-    -webkit-overflow-scrolling: touch;
+    flex: 1; display: flex; flex-direction: column; justify-content: space-between;
+    padding: 10px 14px 10px; overflow-y: auto; scrollbar-width: none; gap: 8px;
 }
 .scroll-area::-webkit-scrollbar { display: none; }
 
-/* ─── QUICK ACCESS ROW (horizontal pill buttons) ── */
-.quick-row {
-    display: flex;
-    gap: 10px;
-    overflow-x: auto;
-    padding-bottom: 4px;
-    margin-bottom: 16px;
-}
-.quick-row::-webkit-scrollbar { display: none; }
-.quick-pill {
-    flex-shrink: 0;
-    display: flex;
-    align-items: center;
-    gap: 7px;
-    background: var(--surface2);
-    border: 1px solid var(--border2);
-    border-radius: 40px;
-    padding: 9px 16px;
-    font-size: 0.8rem;
-    font-weight: 500;
-    color: var(--text);
-    cursor: pointer;
-    transition: background 0.2s, border-color 0.2s;
-    white-space: nowrap;
-    text-decoration: none;
-}
-.quick-pill .qp-dot {
-    width: 8px; height: 8px;
-    border-radius: 50%;
-    flex-shrink: 0;
-}
-.quick-pill:active { background: var(--surface3); }
-.quick-pill.accent {
-    background: linear-gradient(135deg, var(--primary), var(--secondary));
-    border-color: transparent;
-    color: #fff;
-}
-
-/* ─── ACTIVITY LIST ─────────────────────────────── */
-.activity-list {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 20px;
-    overflow: hidden;
-    margin-bottom: 16px;
-}
-
-.activity-row {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    padding: 14px 16px;
-    cursor: pointer;
-    transition: background 0.15s;
-    text-decoration: none;
-    border-bottom: 1px solid var(--border);
-    position: relative;
-    overflow: hidden;
-}
-.activity-row:last-child { border-bottom: none; }
-.activity-row::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    background: rgba(108,99,255,0.06);
-    opacity: 0;
-    transition: opacity 0.15s;
-}
-.activity-row:active::after { opacity: 1; }
-
-.ar-icon-wrap {
-    width: 42px; height: 42px;
-    border-radius: 13px;
-    display: flex; align-items:center; justify-content:center;
-    font-size: 1.1rem;
-    flex-shrink: 0;
-}
-.ar-body { flex: 1; min-width: 0; }
-.ar-title {
-    font-size: 0.88rem;
-    font-weight: 600;
-    color: var(--text);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-.ar-sub {
-    font-size: 0.73rem;
-    color: var(--muted);
-    margin-top: 2px;
-}
-.ar-right {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-end;
-    gap: 4px;
-    flex-shrink: 0;
-}
-.ar-points {
-    font-size: 0.82rem;
-    font-weight: 700;
-    color: var(--gold);
-}
-.ar-tag {
-    font-size: 0.62rem;
-    font-weight: 700;
-    padding: 2px 8px;
-    border-radius: 20px;
-    letter-spacing: 0.3px;
-}
-.tag-live  { background:rgba(52,211,153,0.14); color:var(--green); }
-.tag-hot   { background:rgba(248,113,113,0.14); color:var(--red); }
-.tag-new   { background:rgba(108,99,255,0.18); color:#a78bfa; }
-.tag-done  { background:rgba(107,107,138,0.14); color:var(--muted2); }
-
-/* Colour presets for icons */
-.ic-purple  { background:rgba(108,99,255,0.15); color:#a78bfa; }
-.ic-cyan    { background:rgba(6,182,212,0.13);  color:#67e8f9; }
-.ic-green   { background:rgba(52,211,153,0.13); color:#6ee7b7; }
-.ic-amber   { background:rgba(251,191,36,0.12); color:#fcd34d; }
-.ic-rose    { background:rgba(248,113,113,0.12);color:#fca5a5; }
-.ic-blue    { background:rgba(96,165,250,0.12); color:#93c5fd; }
-.ic-pink    { background:rgba(236,72,153,0.12); color:#f9a8d4; }
-.ic-sky     { background:rgba(56,189,248,0.12); color:#7dd3fc; }
-
-/* ─── STATS ROW ─────────────────────────────────── */
-.stats-row {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 10px;
-    margin-bottom: 16px;
-}
-.stat-box {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 16px;
-    padding: 14px 16px;
-}
-.stat-label {
-    font-size: 0.68rem;
-    color: var(--muted);
-    text-transform: uppercase;
-    letter-spacing: 1px;
-    margin-bottom: 6px;
-}
-.stat-val {
-    font-family: 'Syne', sans-serif;
-    font-size: 1.25rem;
-    font-weight: 700;
-    color: var(--text);
-}
-.stat-sub {
-    font-size: 0.68rem;
-    color: var(--green);
-    margin-top: 2px;
-}
-
-/* ─── LEADERBOARD ───────────────────────────────── */
-.lb-box {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 20px;
-    padding: 16px;
-    margin-bottom: 16px;
-}
-.lb-head {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 14px;
-}
-.lb-head-title {
-    font-size: 0.82rem;
-    font-weight: 600;
-    color: var(--text);
-    display: flex; align-items:center; gap:6px;
-}
-.lb-see-all {
-    font-size: 0.72rem;
-    color: #7c9cf5;
-    text-decoration: none;
-    cursor: pointer;
-}
-.lb-row {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 7px 0;
-    border-bottom: 1px solid var(--border);
-}
-.lb-row:last-child { border-bottom: none; }
-.lb-rank {
-    font-family: 'Syne', sans-serif;
-    font-size: 0.88rem;
-    font-weight: 700;
-    width: 20px;
-    text-align: center;
-    color: var(--muted);
-}
-.lb-rank.r1 { color: var(--gold); }
-.lb-rank.r2 { color: #c0c0c0; }
-.lb-rank.r3 { color: #cd7f32; }
-.lb-av {
-    width: 30px; height: 30px;
-    border-radius: 9px;
-    font-size: 0.78rem;
-    font-weight: 700;
-    display: flex; align-items:center; justify-content:center;
-    color: #fff;
-    flex-shrink: 0;
-}
-.lb-name { flex:1; font-size:0.82rem; }
-.lb-pts  { font-size:0.78rem; font-weight:700; color:var(--gold); }
-
-/* ─── FOOTER ────────────────────────────────────── */
-.page-footer {
-    text-align: center;
-    padding: 12px 0 6px;
-    font-size: 0.72rem;
-    color: var(--muted);
-}
-.page-footer a {
-    color: var(--green);
-    text-decoration: none;
-    font-weight: 600;
-}
-
-/* ─── BOTTOM NAV ────────────────────────────────── */
-.bottom-nav {
-    flex-shrink: 0;
-    background: var(--surface);
-    border-top: 1px solid var(--border);
-    display: flex;
-    align-items: center;
-    padding: 8px 0 max(12px, env(safe-area-inset-bottom));
-}
-.bnav-item {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 4px;
-    cursor: pointer;
-    text-decoration: none;
-    padding: 4px 0;
-    position: relative;
-}
-.bnav-icon {
-    width: 38px; height: 38px;
-    border-radius: 12px;
-    display: flex; align-items:center; justify-content:center;
-    font-size: 1rem;
-    color: var(--muted);
-    transition: all 0.2s;
-}
-.bnav-item.active .bnav-icon {
-    background: rgba(108,99,255,0.18);
-    color: var(--primary);
-}
-.bnav-label {
-    font-size: 0.6rem;
-    color: var(--muted);
-    font-weight: 500;
-}
-.bnav-item.active .bnav-label { color: var(--primary); }
-
-/* center FAB */
-.bnav-fab {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 4px;
-    cursor: pointer;
-}
-.bnav-fab-btn {
-    width: 48px; height: 48px;
-    border-radius: 16px;
-    background: linear-gradient(135deg, var(--primary), var(--secondary));
-    display: flex; align-items:center; justify-content:center;
-    color: #fff;
-    font-size: 1.25rem;
-    box-shadow: 0 4px 16px rgba(108,99,255,0.4);
-    transition: transform 0.15s;
-    margin-top: -10px;
-}
-.bnav-fab-btn:active { transform: scale(0.92); }
-.bnav-fab-label {
-    font-size: 0.6rem;
-    color: var(--primary);
-    font-weight: 600;
-}
-
-/* ─── SIDE DRAWER ───────────────────────────────── */
+/* Drawer */
 .drawer {
-    height: 100%;
-    width: 0;
-    position: fixed;
-    z-index: 900;
-    top: 0; left: 0;
-    background: var(--surface);
-    box-shadow: 4px 0 30px rgba(0,0,0,0.5);
-    overflow-x: hidden;
-    transition: width 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-    border-right: 1px solid var(--border2);
+    position: fixed; top: 0; right: 0; width: 0; height: 100%;
+    background: rgba(8, 13, 26, 0.98); backdrop-filter: blur(18px);
+    z-index: 2000; overflow-x: hidden; transition: width 0.28s ease;
+    border-left: 1px solid var(--border);
 }
-.drawer-inner {
-    width: 260px;
-    padding-top: 60px;
+.drawer-inner { padding: 22px 18px; width: 260px; }
+.drawer-close { text-align: right; font-size: 1.2rem; color: var(--muted2); cursor: pointer; margin-bottom: 12px; }
+.drawer-logo { display: block; font-size: 1.15rem; font-weight: 700; color: var(--primary); margin-bottom: 18px; letter-spacing: 0.5px; }
+.drawer-inner a {
+    display: flex; align-items: center; gap: 12px; padding: 11px 12px;
+    border-radius: 12px; color: var(--text); font-size: 0.9rem; font-weight: 500;
+    margin-bottom: 4px; transition: background 0.2s;
 }
-.drawer-close {
-    position: absolute;
-    top: 18px; right: 18px;
-    font-size: 1.3rem;
-    color: var(--muted);
-    cursor: pointer;
-    background: var(--surface2);
-    width: 34px; height: 34px;
-    border-radius: 10px;
-    display: flex; align-items:center; justify-content:center;
+.drawer-inner a:hover { background: rgba(0, 245, 212, 0.1); color: var(--primary); }
+.drawer-inner a i { width: 20px; text-align: center; color: var(--primary); }
+.drawer-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.65); z-index: 1999; }
+
+/* Topbar */
+.topbar {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 14px 16px; background: rgba(6, 9, 19, 0.85); backdrop-filter: blur(14px);
+    border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 40;
 }
-.drawer-logo {
-    font-family: 'Syne', sans-serif;
-    font-size: 1.2rem;
-    font-weight: 800;
-    background: linear-gradient(120deg, var(--primary), #06b6d4);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-    padding: 0 20px 20px;
-    display: block;
+.tb-left { display: flex; align-items: center; gap: 10px; }
+.tb-icon {
+    width: 34px; height: 34px; border-radius: 10px;
+    background: linear-gradient(135deg, rgba(0,245,212,0.2), rgba(56,189,248,0.2));
+    border: 1px solid rgba(0,245,212,0.35); color: var(--primary);
+    display: flex; align-items: center; justify-content: center; font-size: 0.95rem;
 }
-.drawer a {
-    padding: 13px 22px;
-    text-decoration: none;
-    font-size: 0.92rem;
-    color: var(--muted2);
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    border-left: 3px solid transparent;
-    transition: all 0.2s;
+.tb-logo { font-weight: 700; font-size: 1.05rem; letter-spacing: 0.2px; }
+.tb-sub { font-size: 0.66rem; color: var(--green); font-weight: 600; display: flex; align-items: center; gap: 5px; }
+.tb-right { display: flex; align-items: center; gap: 8px; }
+.tb-btn {
+    width: 36px; height: 36px; border-radius: 11px; background: var(--surface2);
+    border: 1px solid var(--border2); display: flex; align-items: center; justify-content: center;
+    color: var(--text); cursor: pointer; position: relative;
 }
-.drawer a:hover, .drawer a:active {
-    background: var(--surface2);
-    color: var(--text);
-    border-left-color: var(--primary);
+.tb-notif-dot { position: absolute; top: 7px; right: 7px; width: 7px; height: 7px; border-radius: 50%; background: var(--primary); }
+
+/* Ticker */
+.marquee-strip {
+    background: rgba(0, 245, 212, 0.06); border-bottom: 1px solid var(--border);
+    padding: 7px 12px; font-size: 0.74rem; color: var(--muted2);
+    display: flex; align-items: center; gap: 8px;
 }
-.drawer a i { width: 18px; text-align: center; font-size: 0.95rem; color: var(--muted); }
-.drawer-overlay {
-    position: fixed; inset: 0;
-    background: rgba(0,0,0,0.6);
-    display: none;
-    z-index: 899;
-    backdrop-filter: blur(2px);
+.marquee-tag {
+    background: rgba(0, 245, 212, 0.16); color: var(--primary);
+    font-size: 0.65rem; font-weight: 700; padding: 2px 7px; border-radius: 6px; white-space: nowrap;
 }
 
-/* ─── BLOCKED SCREEN ────────────────────────────── */
-.blocked-screen {
-    position: fixed; inset: 0;
-    background: var(--bg);
-    display: flex; align-items:center; justify-content:center;
-    padding: 30px;
-    z-index: 9999;
+/* Mining Core Hero */
+.mining-core-card {
+    background: linear-gradient(160deg, rgba(15, 23, 42, 0.95), rgba(8, 15, 32, 0.98));
+    border: 1px solid rgba(0, 245, 212, 0.24);
+    border-radius: 20px; padding: 12px 14px; position: relative; overflow: hidden;
+    box-shadow: 0 14px 34px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255,255,255,0.06);
 }
-.blocked-box {
-    background: var(--surface);
-    border: 1px solid rgba(248,113,113,0.25);
-    border-radius: 26px;
-    padding: 36px 26px;
-    text-align: center;
-    max-width: 340px;
-    width: 100%;
+.mc-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+.mc-user { display: flex; align-items: center; gap: 9px; }
+.mc-avatar { width: 34px; height: 34px; border-radius: 10px; object-fit: cover; border: 1px solid rgba(0,245,212,0.35); }
+.mc-name { font-size: 0.86rem; font-weight: 700; }
+.mc-handle { font-size: 0.68rem; color: var(--muted2); }
+
+.mc-core-wrap { display: flex; flex-direction: column; align-items: center; padding: 4px 0 8px; }
+.mc-ring-outer {
+    width: 106px; height: 106px; border-radius: 50%; position: relative;
+    display: flex; align-items: center; justify-content: center;
+    background: radial-gradient(circle, rgba(0,245,212,0.12) 0%, rgba(6,9,19,0.2) 70%);
+    box-shadow: 0 0 28px rgba(0, 245, 212, 0.16);
 }
-.blocked-ring {
-    width: 76px; height: 76px;
-    border-radius: 50%;
-    background: rgba(248,113,113,0.12);
-    border: 2px solid rgba(248,113,113,0.3);
-    display: flex; align-items:center; justify-content:center;
-    margin: 0 auto 20px;
-    font-size: 2rem;
-    color: var(--red);
-    animation: pulse-red 2s infinite;
+.mc-ring-spin {
+    position: absolute; inset: 0; border-radius: 50%;
+    border: 2px dashed rgba(0, 245, 212, 0.45);
+    animation: mineSpinSlow 14s linear infinite;
 }
-@keyframes pulse-red {
-    0%,100%{ box-shadow: 0 0 0 0 rgba(248,113,113,0.2); }
-    50%    { box-shadow: 0 0 0 12px rgba(248,113,113,0); }
+.mc-ring-inner {
+    position: absolute; inset: 8px; border-radius: 50%;
+    border: 2px solid transparent; border-top-color: var(--secondary); border-bottom-color: var(--primary);
+    animation: mineSpinRev 6s linear infinite;
 }
-.blocked-box h2 { font-size:1.2rem; font-weight:700; margin-bottom:10px; }
-.blocked-box p  { font-size:0.85rem; color:var(--muted2); line-height:1.6; margin-bottom:24px; }
-.blocked-btns   { display:flex; flex-direction:column; gap:10px; }
-.btn-bl-close {
-    background: var(--surface2);
-    border: 1px solid var(--border2);
-    color: var(--muted2);
-    border-radius: 14px;
-    padding: 13px;
-    font-size: 0.92rem;
-    font-weight: 600;
-    cursor: pointer;
-    font-family: 'DM Sans', sans-serif;
-    transition: background 0.2s;
+.mc-core-center {
+    text-align: center; z-index: 2;
 }
-.btn-bl-contact {
-    background: linear-gradient(135deg, var(--primary), var(--secondary));
-    border: none;
-    color: #fff;
-    border-radius: 14px;
-    padding: 13px;
-    font-size: 0.92rem;
-    font-weight: 600;
-    cursor: pointer;
-    font-family: 'DM Sans', sans-serif;
-    box-shadow: 0 5px 18px rgba(108,99,255,0.35);
+.mc-core-center i { font-size: 1.25rem; color: var(--primary); margin-bottom: 2px; display: block; }
+.mc-hashrate { font-family: 'JetBrains Mono', monospace; font-size: 0.92rem; font-weight: 700; color: #fff; }
+.mc-hash-sub { font-size: 0.58rem; color: var(--primary); text-transform: uppercase; letter-spacing: 0.7px; }
+
+.mc-balance-row {
+    text-align: center; margin-bottom: 10px;
+}
+.mc-bal-label { font-size: 0.66rem; color: var(--muted2); text-transform: uppercase; letter-spacing: 0.8px; }
+.mc-bal-val {
+    font-family: 'JetBrains Mono', monospace; font-size: 1.6rem; font-weight: 700;
+    color: var(--gold); display: flex; align-items: center; justify-content: center; gap: 7px; margin-top: 1px;
 }
 
-/* ─── NOTICE MODAL ──────────────────────────────── */
-.notice-overlay {
-    position: fixed; inset: 0;
-    background: rgba(0,0,0,0.75);
-    display: flex; align-items:center; justify-content:center;
-    z-index: 2000;
-    padding: 24px;
-    backdrop-filter: blur(6px);
+.mc-primary-btn {
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    width: 100%; padding: 11px 14px; border-radius: 13px;
+    background: linear-gradient(135deg, #00f5d4, #0ea5e9);
+    color: #04111a; font-weight: 700; font-size: 0.9rem;
+    box-shadow: 0 8px 20px rgba(0, 245, 212, 0.28);
+    transition: transform 0.18s ease;
 }
-.notice-box {
-    background: var(--surface);
-    border: 1px solid var(--border2);
-    border-radius: 22px;
-    padding: 26px 22px;
-    width: 100%;
-    max-width: 360px;
-    animation: popIn 0.35s cubic-bezier(0.34,1.56,0.64,1) forwards;
+.mc-primary-btn:active { transform: scale(0.97); }
+
+/* Spread Mining Triggers */
+.boost-pills {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; margin-top: 9px;
 }
-@keyframes popIn {
-    from { transform:scale(0.85); opacity:0; }
-    to   { transform:scale(1);    opacity:1; }
+.boost-pill {
+    background: rgba(30, 41, 59, 0.7); border: 1px solid var(--border2);
+    border-radius: 11px; padding: 7px 5px; text-align: center;
+    transition: border-color 0.2s, transform 0.15s;
 }
-.notice-icon {
-    width: 54px; height: 54px;
-    border-radius: 16px;
-    background: rgba(108,99,255,0.14);
-    display: flex; align-items:center; justify-content:center;
-    font-size: 1.5rem;
-    margin-bottom: 16px;
+.boost-pill:hover { border-color: var(--primary); transform: translateY(-1px); }
+.boost-pill i { font-size: 0.92rem; margin-bottom: 3px; display: block; }
+.boost-pill span { display: block; font-size: 0.68rem; font-weight: 600; color: var(--text); }
+.boost-pill small { display: block; font-size: 0.58rem; color: var(--primary); margin-top: 1px; }
+
+/* Stats */
+.stats-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.stat-box {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 14px; padding: 10px 12px;
 }
-.notice-box h3 { font-size:1rem; font-weight:700; margin-bottom:8px; }
-.notice-box p  { font-size:0.83rem; color:var(--muted2); line-height:1.6; margin-bottom:20px; }
-.btn-notice-close {
-    width: 100%;
-    background: linear-gradient(135deg, var(--primary), var(--secondary));
-    border: none;
-    color: #fff;
-    border-radius: 14px;
-    padding: 12px;
-    font-size: 0.92rem;
-    font-weight: 600;
-    cursor: pointer;
-    font-family: 'DM Sans', sans-serif;
+.stat-label { font-size: 0.68rem; color: var(--muted2); font-weight: 500; }
+.stat-val { font-family: 'JetBrains Mono', monospace; font-size: 1.1rem; font-weight: 700; color: #fff; margin: 2px 0 1px; }
+.stat-sub { font-size: 0.62rem; color: var(--green); font-weight: 600; }
+
+/* Compact Quick Modules Dock */
+.quick-dock {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px;
+}
+.qd-item {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 13px; padding: 9px 4px; text-align: center;
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+    transition: border-color 0.2s, transform 0.15s;
+}
+.qd-item:hover { border-color: rgba(0,245,212,0.45); transform: translateY(-1px); }
+.qd-item i { font-size: 0.95rem; color: var(--primary); }
+.qd-item span { font-size: 0.66rem; font-weight: 600; color: var(--text); }
+
+/* Section Label */
+.sec-label {
+    font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.9px;
+    color: var(--muted2); font-weight: 700; margin: 14px 2px 9px;
+    display: flex; align-items: center; justify-content: space-between;
 }
 
-/* ─── LOADING / ERROR SCREENS ───────────────────── */
-.center-screen {
-    position: fixed; inset: 0;
-    display: flex; align-items:center; justify-content:center;
-    flex-direction: column;
-    gap: 14px;
-    background: var(--bg);
-    padding: 30px;
-    text-align: center;
+/* Mining Operations List */
+.activity-list { display: flex; flex-direction: column; gap: 9px; margin-bottom: 16px; }
+.activity-row {
+    display: flex; align-items: center; gap: 12px; padding: 12px 13px;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 16px; transition: border-color 0.2s, transform 0.15s;
 }
-.cs-box {
-    background: var(--surface);
-    border: 1px solid var(--border2);
-    border-radius: 22px;
-    padding: 36px 26px;
-    max-width: 340px;
-    width: 100%;
+.activity-row:hover { border-color: rgba(0,245,212,0.4); transform: translateY(-1px); }
+.ar-icon-wrap {
+    width: 42px; height: 42px; border-radius: 12px;
+    display: flex; align-items: center; justify-content: center; font-size: 1.08rem; flex-shrink: 0;
 }
-.cs-spin {
-    width: 48px; height: 48px;
-    border: 3px solid var(--border2);
-    border-top-color: var(--primary);
-    border-radius: 50%;
-    margin: 0 auto 16px;
-    animation: spin 0.8s linear infinite;
-}
-@keyframes spin { to { transform: rotate(360deg); } }
-.cs-box h3 { font-size:1rem; font-weight:700; margin-bottom:8px; }
-.cs-box p  { font-size:0.85rem; color:var(--muted2); line-height:1.6; }
+.ic-purple { background: rgba(0, 245, 212, 0.14); color: #00f5d4; }
+.ic-cyan   { background: rgba(56, 189, 248, 0.14); color: #38bdf8; }
+.ic-green  { background: rgba(16, 185, 129, 0.14); color: #34d399; }
+.ic-amber  { background: rgba(251, 191, 36, 0.14); color: #fbbf24; }
+.ic-rose   { background: rgba(244, 63, 94, 0.14); color: #fb7185; }
+.ic-blue   { background: rgba(99, 102, 241, 0.14); color: #818cf8; }
+.ic-pink   { background: rgba(236, 72, 153, 0.14); color: #f472b6; }
+.ar-body { flex: 1; min-width: 0; }
+.ar-title { font-size: 0.9rem; font-weight: 600; color: var(--text); }
+.ar-sub { font-size: 0.72rem; color: var(--muted2); margin-top: 1px; }
+.ar-right { text-align: right; display: flex; flex-direction: column; align-items: flex-end; gap: 3px; }
+.ar-points { font-family: 'JetBrains Mono', monospace; font-size: 0.76rem; font-weight: 700; color: var(--gold); }
+.ar-tag { font-size: 0.6rem; font-weight: 700; padding: 2px 7px; border-radius: 6px; letter-spacing: 0.4px; }
+.tag-live { background: rgba(16, 185, 129, 0.18); color: #34d399; }
+.tag-hot  { background: rgba(251, 191, 36, 0.18); color: #fbbf24; }
+.tag-new  { background: rgba(0, 245, 212, 0.18); color: #00f5d4; }
 
-/* ─── TOAST ─────────────────────────────────────── */
+/* Leaderboard */
+.lb-box {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 18px; padding: 14px; margin-bottom: 16px;
+}
+.lb-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+.lb-head-title { font-size: 0.88rem; font-weight: 700; display: flex; align-items: center; gap: 7px; }
+.lb-see-all { font-size: 0.74rem; color: var(--primary); font-weight: 600; }
+.lb-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--border2); }
+.lb-row:first-of-type { border-top: none; }
+.lb-rank { width: 22px; text-align: center; font-weight: 700; font-size: 0.8rem; color: var(--muted2); }
+.lb-av { width: 32px; height: 32px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 0.82rem; color: #fff; }
+.lb-name { flex: 1; font-size: 0.84rem; font-weight: 600; }
+.lb-pts { font-family: 'JetBrains Mono', monospace; font-size: 0.8rem; font-weight: 700; color: var(--primary); }
+
+/* Modals & Status Screens */
+.blocked-screen, .center-screen, .notice-overlay {
+    position: fixed; inset: 0; background: rgba(6, 9, 19, 0.94);
+    display: flex; align-items: center; justify-content: center; padding: 20px; z-index: 3000;
+}
+.blocked-box, .cs-box, .notice-box {
+    width: 100%; max-width: 360px; background: var(--surface-solid, #0f172a);
+    border: 1px solid var(--border); border-radius: 22px; padding: 24px 20px; text-align: center;
+}
+.blocked-ring { width: 58px; height: 58px; border-radius: 50%; margin: 0 auto 14px; background: rgba(244,63,94,0.16); color: var(--red); display: flex; align-items: center; justify-content: center; font-size: 1.5rem; }
+.blocked-btns { display: flex; gap: 10px; margin-top: 18px; }
+.blocked-btns button { flex: 1; padding: 11px; border-radius: 12px; border: none; font-weight: 600; cursor: pointer; }
+.btn-bl-close { background: var(--surface2); color: var(--text); }
+.btn-bl-contact { background: var(--primary); color: #04111a; }
+.cs-spin { width: 42px; height: 42px; border: 3px solid rgba(0,245,212,0.2); border-top-color: var(--primary); border-radius: 50%; margin: 0 auto 14px; animation: mineSpinSlow 0.9s linear infinite; }
+.notice-icon { font-size: 2rem; margin-bottom: 10px; }
+.notice-box h3 { margin-bottom: 8px; font-size: 1.05rem; }
+.notice-box p { font-size: 0.84rem; color: var(--muted2); line-height: 1.5; margin-bottom: 16px; }
+.btn-notice-close { width: 100%; padding: 11px; border-radius: 12px; border: none; background: linear-gradient(135deg, #00f5d4, #0ea5e9); color: #04111a; font-weight: 700; cursor: pointer; }
+.page-footer { text-align: center; font-size: 0.72rem; color: var(--muted); padding: 8px 0 12px; }
 #svToast {
     position: fixed;
     bottom: 90px;
     left: 50%;
     transform: translateX(-50%);
-    background: var(--surface2);
-    border: 1px solid var(--border2);
-    color: var(--muted2);
+    background: #0f172a;
+    border: 1px solid var(--border);
+    color: var(--primary);
     padding: 9px 20px;
     border-radius: 30px;
     font-size: 0.78rem;
@@ -1044,13 +588,7 @@ body {
 }
 </style>
 </head>
-<body>
-
-<!-- Ambient blobs -->
-<div class="blob blob-1"></div>
-<div class="blob blob-2"></div>
-<div class="blob blob-3"></div>
-
+<body class="mining-theme">
 <?php if ($is_blocked): ?>
 
 <!-- ══ BLOCKED ══════════════════════════════════════ -->
@@ -1076,16 +614,17 @@ body {
 <div id="drawer" class="drawer">
     <div class="drawer-inner">
         <div class="drawer-close" onclick="closeDrawer()"><i class="fas fa-times"></i></div>
-        <span class="drawer-logo"><?php echo htmlspecialchars($site_title); ?></span>
-        <a href="job1.php?user_id=<?php echo htmlspecialchars($user_id); ?>"><i class="fas fa-play-circle"></i> Activities</a>
-        <a href="channel.php?user_id=<?php echo htmlspecialchars($user_id); ?>"><i class="fab fa-telegram-plane"></i> Channels</a>
-        <a href="webvisit.php?user_id=<?php echo htmlspecialchars($user_id); ?>"><i class="fas fa-globe"></i> Explore</a>
-        <a href="top_users.php?user_id=<?php echo htmlspecialchars($user_id); ?>"><i class="fas fa-trophy"></i> Leaderboard</a>
-        <a href="withdraw.php?user_id=<?php echo htmlspecialchars($user_id); ?>"><i class="fas fa-wallet"></i> Redeem</a>
-        <a href="profile.php?user_id=<?php echo htmlspecialchars($user_id); ?>"><i class="fas fa-user-circle"></i> My Profile</a>
-        <a href="history.php?user_id=<?php echo htmlspecialchars($user_id); ?>"><i class="fas fa-history"></i> History</a>
-        <a href="notice.php?user_id=<?php echo htmlspecialchars($user_id); ?>"><i class="fas fa-bell"></i> Announcements</a>
-        <a href="support.php?user_id=<?php echo htmlspecialchars($user_id); ?>"><i class="fas fa-headset"></i> Help & Support</a>
+        <span class="drawer-logo"><i class="fas fa-microchip"></i> <?php echo htmlspecialchars($site_title); ?> Miner</span>
+        <a href="job1.php?user_id=<?php echo htmlspecialchars($user_id); ?>"><i class="fas fa-server"></i> Mining Rigs</a>
+        <a href="channel.php?user_id=<?php echo htmlspecialchars($user_id); ?>"><i class="fab fa-telegram-plane"></i> Mining Pools</a>
+        <a href="webvisit.php?user_id=<?php echo htmlspecialchars($user_id); ?>"><i class="fas fa-cubes"></i> Node Explorer</a>
+        <a href="refer.php?user_id=<?php echo htmlspecialchars($user_id); ?>"><i class="fas fa-users"></i> Mining Squad</a>
+        <a href="top_users.php?user_id=<?php echo htmlspecialchars($user_id); ?>"><i class="fas fa-trophy"></i> Top Miners</a>
+        <a href="withdraw.php?user_id=<?php echo htmlspecialchars($user_id); ?>"><i class="fas fa-vault"></i> Mining Vault</a>
+        <a href="profile.php?user_id=<?php echo htmlspecialchars($user_id); ?>"><i class="fas fa-user-astronaut"></i> Miner Profile</a>
+        <a href="history.php?user_id=<?php echo htmlspecialchars($user_id); ?>"><i class="fas fa-history"></i> Block Logs</a>
+        <a href="notice.php?user_id=<?php echo htmlspecialchars($user_id); ?>"><i class="fas fa-bell"></i> Network Notices</a>
+        <a href="support.php?user_id=<?php echo htmlspecialchars($user_id); ?>"><i class="fas fa-headset"></i> Node Support</a>
         <a href="developer.php?user_id=<?php echo htmlspecialchars($user_id); ?>"><i class="fas fa-code"></i> Developer</a>
     </div>
 </div>
@@ -1095,7 +634,13 @@ body {
 
     <!-- TOP BAR -->
     <div class="topbar">
-        <div class="tb-logo"><?php echo htmlspecialchars($site_title); ?></div>
+        <div class="tb-left">
+            <div class="tb-icon"><i class="fas fa-microchip"></i></div>
+            <div>
+                <div class="tb-logo"><?php echo htmlspecialchars($site_title); ?> Miner</div>
+                <div class="tb-sub"><span class="mine-pulse-dot"></span> CLOUD NODE ONLINE</div>
+            </div>
+        </div>
         <div class="tb-right">
             <a href="notice.php?user_id=<?php echo htmlspecialchars($user_id); ?>" class="tb-btn">
                 <i class="fas fa-bell"></i>
@@ -1107,224 +652,147 @@ body {
         </div>
     </div>
 
-    <!-- MARQUEE -->
+    <!-- NETWORK TICKER -->
     <div class="marquee-strip">
-        <marquee behavior="scroll" direction="left">আজকের সকল কার্যক্রম সম্পন্ন করুন এবং পুরস্কার সংগ্রহ করুন! রিডিম রিকোয়েস্ট দেওয়ার ২৪ ঘণ্টার মধ্যে পেমেন্ট পাবেন। &nbsp;&nbsp;&nbsp; Complete today's activities and collect your rewards! Payment within 24 hours.</marquee>
-    </div>
-
-    <!-- HERO WALLET -->
-    <div class="hero">
-        <div class="hero-left">
-            <div class="hero-greeting">Welcome back</div>
-            <div class="hero-name"><?php echo htmlspecialchars($user['first_name'] ?? 'Guest'); ?></div>
-            <div class="hero-balance-label">Your Points</div>
-            <div class="hero-balance-val">
-                <span class="coin-icon"><i class="fas fa-coins"></i></span>
-                <?php echo number_format($user['total_balance'] ?? 0, 2); ?>
-            </div>
-        </div>
-        <div class="hero-right">
-            <img src="<?php echo htmlspecialchars($user['profile_photo_url'] ?? 'https://placehold.co/54x54/1c1c2e/a78bfa?text=' . strtoupper(substr($user['first_name'] ?? 'U', 0, 1))); ?>" alt="Avatar" class="hero-avatar">
-            <div class="hero-username">@<?php echo htmlspecialchars($user['username'] ?? 'N/A'); ?></div>
-            <div class="hero-badge"><i class="fas fa-circle" style="font-size:5px;"></i> Active</div>
-        </div>
+        <span class="marquee-tag">MAINNET</span>
+        <marquee behavior="scroll" direction="left">Cloud Mining Pool Active • Boost your hashrate daily & claim block rewards • Vault payouts processed within 24 hours • ডেইলি হ্যাশরেট বুস্ট করুন এবং ব্লক রিওয়ার্ড সংগ্রহ করুন।</marquee>
     </div>
 
     <!-- SCROLL CONTENT -->
     <div class="scroll-area">
 
-        <!-- QUICK ACCESS -->
-        <div class="sec-label">Quick Access</div>
-        <div class="quick-row">
-            <a href="job1.php?user_id=<?php echo htmlspecialchars($user_id); ?>" class="quick-pill accent">
-                <i class="fas fa-play"></i> Activities
-            </a>
-            <a href="channel.php?user_id=<?php echo htmlspecialchars($user_id); ?>" class="quick-pill">
-                <span class="qp-dot" style="background:#06b6d4;"></span> Channels
-            </a>
-            <a href="webvisit.php?user_id=<?php echo htmlspecialchars($user_id); ?>" class="quick-pill">
-                <span class="qp-dot" style="background:#34d399;"></span> Explore
-            </a>
-            <a href="withdraw.php?user_id=<?php echo htmlspecialchars($user_id); ?>" class="quick-pill">
-                <span class="qp-dot" style="background:#fbbf24;"></span> Redeem
-            </a>
-        </div>
-
-        <!-- STATS -->
-        <div class="stats-row">
-            <div class="stat-box">
-                <div class="stat-label">Today's Points</div>
-                <!-- ② Real today's points from ad_logs -->
-                <div class="stat-val"><?php echo number_format($today_pts, 2); ?></div>
-                <div class="stat-sub">↑ Reset daily</div>
+        <!-- HERO MINING CORE -->
+        <div class="mining-core-card">
+            <div class="mc-header">
+                <div class="mc-user">
+                    <img src="<?php echo htmlspecialchars($user['profile_photo_url'] ?? 'https://placehold.co/54x54/0f172a/00f5d4?text=' . strtoupper(substr($user['first_name'] ?? 'U', 0, 1))); ?>" alt="Avatar" class="mc-avatar">
+                    <div>
+                        <div class="mc-name"><?php echo htmlspecialchars($user['first_name'] ?? 'Miner'); ?></div>
+                        <div class="mc-handle">@<?php echo htmlspecialchars($user['username'] ?? 'miner_node'); ?></div>
+                    </div>
+                </div>
+                <div class="mine-status-pill">
+                    <span class="mine-pulse-dot"></span> MINING
+                </div>
             </div>
-            <div class="stat-box">
-                <div class="stat-label">Total Points</div>
-                <div class="stat-val"><?php echo number_format($user['total_balance'] ?? 0, 2); ?></div>
-                <div class="stat-sub">↑ All time</div>
+
+            <div class="mc-core-wrap">
+                <div class="mc-ring-outer">
+                    <div class="mc-ring-spin"></div>
+                    <div class="mc-ring-inner"></div>
+                    <div class="mc-core-center">
+                        <i class="fas fa-bolt"></i>
+                        <div class="mc-hashrate" id="liveHashrate"><?php echo number_format(12.5 + (($today_pts ?? 0) * 1.8), 2); ?> H/s</div>
+                        <div class="mc-hash-sub">LIVE HASHRATE</div>
+                    </div>
+                </div>
             </div>
-        </div>
 
-        <!-- ACTIVITY LIST -->
-        <div class="sec-label">Daily Activities</div>
-        <div class="activity-list">
+            <div class="mc-balance-row">
+                <div class="mc-bal-label">Total Mined Balance</div>
+                <div class="mc-bal-val">
+                    <i class="fas fa-coins" style="font-size:1.45rem;"></i>
+                    <span><?php echo number_format($user['total_balance'] ?? 0, 2); ?></span>
+                </div>
+            </div>
 
-            <a href="job1.php?user_id=<?php echo htmlspecialchars($user_id); ?>" class="activity-row">
-                <div class="ar-icon-wrap ic-purple"><i class="fas fa-play-circle"></i></div>
-                <div class="ar-body">
-                    <div class="ar-title">Daily Activities</div>
-                    <div class="ar-sub">Watch & explore content</div>
-                </div>
-                <div class="ar-right">
-                    <div class="ar-points">+5–50 pts</div>
-                    <span class="ar-tag tag-live">LIVE</span>
-                </div>
+            <a href="job1.php?user_id=<?php echo htmlspecialchars($user_id); ?>" class="mc-primary-btn">
+                <i class="fas fa-rocket"></i> Start Mining &amp; Boost Hashrate
             </a>
 
-            <a href="channel.php?user_id=<?php echo htmlspecialchars($user_id); ?>" class="activity-row">
-                <div class="ar-icon-wrap ic-cyan"><i class="fab fa-telegram-plane"></i></div>
-                <div class="ar-body">
-                    <div class="ar-title">Channel Activities</div>
-                    <div class="ar-sub">Discover Telegram channels</div>
-                </div>
-                <div class="ar-right">
-                    <div class="ar-points">+50 pts</div>
-                    <span class="ar-tag tag-hot">HOT</span>
-                </div>
-            </a>
-
-            <a href="webvisit.php?user_id=<?php echo htmlspecialchars($user_id); ?>" class="activity-row">
-                <div class="ar-icon-wrap ic-green"><i class="fas fa-globe"></i></div>
-                <div class="ar-body">
-                    <div class="ar-title">Explore the Web</div>
-                    <div class="ar-sub">Visit partner pages</div>
-                </div>
-                <div class="ar-right">
-                    <div class="ar-points">+10 pts</div>
-                    <span class="ar-tag tag-new">NEW</span>
-                </div>
-            </a>
-
-            <a href="top_users.php?user_id=<?php echo htmlspecialchars($user_id); ?>" class="activity-row">
-                <div class="ar-icon-wrap ic-amber"><i class="fas fa-trophy"></i></div>
-                <div class="ar-body">
-                    <div class="ar-title">Leaderboard</div>
-                    <div class="ar-sub">See top performers</div>
-                </div>
-                <div class="ar-right">
-                    <div class="ar-points" style="color:var(--muted2);">View</div>
-                    <i class="fas fa-chevron-right" style="font-size:0.7rem;color:var(--muted);"></i>
-                </div>
-            </a>
-
-            <a href="profile.php?user_id=<?php echo htmlspecialchars($user_id); ?>" class="activity-row">
-                <div class="ar-icon-wrap ic-rose"><i class="fas fa-user-circle"></i></div>
-                <div class="ar-body">
-                    <div class="ar-title">My Profile</div>
-                    <div class="ar-sub">View & manage account</div>
-                </div>
-                <div class="ar-right">
-                    <i class="fas fa-chevron-right" style="font-size:0.7rem;color:var(--muted);"></i>
-                </div>
-            </a>
-
-            <a href="history.php?user_id=<?php echo htmlspecialchars($user_id); ?>" class="activity-row">
-                <div class="ar-icon-wrap ic-blue"><i class="fas fa-history"></i></div>
-                <div class="ar-body">
-                    <div class="ar-title">History</div>
-                    <div class="ar-sub">All past activities</div>
-                </div>
-                <div class="ar-right">
-                    <i class="fas fa-chevron-right" style="font-size:0.7rem;color:var(--muted);"></i>
-                </div>
-            </a>
-
-            <a href="support.php?user_id=<?php echo htmlspecialchars($user_id); ?>" class="activity-row">
-                <div class="ar-icon-wrap ic-pink"><i class="fas fa-headset"></i></div>
-                <div class="ar-body">
-                    <div class="ar-title">Help & Support</div>
-                    <div class="ar-sub">Contact our team</div>
-                </div>
-                <div class="ar-right">
-                    <i class="fas fa-chevron-right" style="font-size:0.7rem;color:var(--muted);"></i>
-                </div>
-            </a>
-
-        </div>
-
-        <!-- ③ LEADERBOARD - Real data from DB -->
-        <div class="lb-box">
-            <div class="lb-head">
-                <div class="lb-head-title">
-                    <i class="fas fa-trophy" style="color:var(--gold);font-size:0.9rem;"></i> Top Members
-                </div>
-                <a href="top_users.php?user_id=<?php echo htmlspecialchars($user_id); ?>" class="lb-see-all">
-                    See All →
+            <!-- Spread Mining Triggers (Maps to Rigs/Boosters) -->
+            <div class="boost-pills">
+                <a href="job1.php?user_id=<?php echo htmlspecialchars($user_id); ?>&rig=gigapub" class="boost-pill">
+                    <i class="fas fa-fire" style="color:#fbbf24;"></i>
+                    <span>Overclock</span>
+                    <small>+Hashrate</small>
+                </a>
+                <a href="job1.php?user_id=<?php echo htmlspecialchars($user_id); ?>&rig=adsgram" class="boost-pill">
+                    <i class="fas fa-battery-three-quarters" style="color:#00f5d4;"></i>
+                    <span>Refill Power</span>
+                    <small>+Energy</small>
+                </a>
+                <a href="job1.php?user_id=<?php echo htmlspecialchars($user_id); ?>&rig=monetag" class="boost-pill">
+                    <i class="fas fa-cube" style="color:#38bdf8;"></i>
+                    <span>Claim Block</span>
+                    <small>+Reward</small>
                 </a>
             </div>
-
-            <?php 
-            $rank_colors = [
-                1 => ['bg' => 'linear-gradient(135deg,#f59e0b,#ef4444)', 'rank_class' => 'r1'],
-                2 => ['bg' => 'linear-gradient(135deg,#94a3b8,#cbd5e1)',  'rank_class' => 'r2'],
-                3 => ['bg' => 'linear-gradient(135deg,#cd7f32,#a0522d)',  'rank_class' => 'r3'],
-            ];
-            foreach ($top3 as $i => $top_user):
-                $r = $i + 1;
-                $initial = strtoupper(substr($top_user['first_name'], 0, 1));
-                $col = $rank_colors[$r];
-            ?>
-            <div class="lb-row">
-                <div class="lb-rank <?php echo $col['rank_class']; ?>"><?php echo $r; ?></div>
-                <div class="lb-av" style="background:<?php echo $col['bg']; ?>;">
-                    <?php echo htmlspecialchars($initial); ?>
-                </div>
-                <div class="lb-name"><?php echo htmlspecialchars($top_user['first_name']); ?></div>
-                <div class="lb-pts"><?php echo number_format($top_user['total_balance'], 2); ?> pts</div>
-            </div>
-            <?php endforeach; ?>
-
-            <?php if (empty($top3)): ?>
-            <div style="text-align:center; padding:20px; color:var(--muted); font-size:0.8rem;">
-                No data yet
-            </div>
-            <?php endif; ?>
         </div>
 
-        <!-- FOOTER -->
-        <div class="page-footer">
-            <a href="https://t.me/altaslab" target="_blank" style="text-decoration: none; color: inherit; font-weight: 500;">
-    <i class="fas fa-code" style="margin-right: 6px; filter: drop-shadow(1px 1px 2px rgba(0,0,0,0.2));"></i>DEVELOPED BY :  
-    <span style="color: #28a745;">ALTASLAB BD</span> </a>
+        <!-- TELEMETRY STATS -->
+        <div class="stats-row">
+            <div class="stat-box">
+                <div class="stat-label"><i class="fas fa-wave-square" style="color:var(--primary);"></i> Today's Mined</div>
+                <div class="stat-val"><?php echo number_format($today_pts, 2); ?></div>
+                <div class="stat-sub">↑ Resets every 24h</div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-label"><i class="fas fa-database" style="color:var(--gold);"></i> Total Mined</div>
+                <div class="stat-val"><?php echo number_format($user['total_balance'] ?? 0, 2); ?></div>
+                <div class="stat-sub">↑ Verified on node</div>
+            </div>
+        </div>
+
+        <!-- COMPACT QUICK MODULES (Rest in Menu Drawer) -->
+        <div class="quick-dock">
+            <a href="channel.php?user_id=<?php echo htmlspecialchars($user_id); ?>" class="qd-item">
+                <i class="fab fa-telegram-plane" style="color:#38bdf8;"></i>
+                <span>Pools</span>
+            </a>
+            <a href="webvisit.php?user_id=<?php echo htmlspecialchars($user_id); ?>" class="qd-item">
+                <i class="fas fa-cubes" style="color:#34d399;"></i>
+                <span>Explorer</span>
+            </a>
+            <a href="top_users.php?user_id=<?php echo htmlspecialchars($user_id); ?>" class="qd-item">
+                <i class="fas fa-trophy" style="color:#fbbf24;"></i>
+                <span>Top Miners</span>
+            </a>
+            <a href="history.php?user_id=<?php echo htmlspecialchars($user_id); ?>" class="qd-item">
+                <i class="fas fa-history" style="color:#a78bfa;"></i>
+                <span>Logs</span>
+            </a>
         </div>
 
     </div><!-- /scroll-area -->
 
     <!-- BOTTOM NAV -->
-    <nav class="bottom-nav">
-        <div class="bnav-item active">
-            <div class="bnav-icon"><i class="fas fa-home"></i></div>
-            <div class="bnav-label">Home</div>
+    <nav class="mine-bottom-nav">
+        <div class="mine-bnav-item active">
+            <i class="fas fa-microchip"></i>
+            <span>Mine</span>
         </div>
-        <a href="job1.php?user_id=<?php echo htmlspecialchars($user_id); ?>" class="bnav-item">
-            <div class="bnav-icon"><i class="fas fa-play-circle"></i></div>
-            <div class="bnav-label">Activities</div>
+        <a href="job1.php?user_id=<?php echo htmlspecialchars($user_id); ?>" class="mine-bnav-item">
+            <i class="fas fa-server"></i>
+            <span>Rigs</span>
         </a>
-        <a href="refer.php?user_id=<?php echo htmlspecialchars($user_id); ?>" class="bnav-fab">
-            <div class="bnav-fab-btn"><i class="fas fa-bolt"></i></div>
-            <div class="bnav-fab-label">Go</div>
+        <a href="refer.php?user_id=<?php echo htmlspecialchars($user_id); ?>" class="mine-bnav-fab">
+            <div class="mine-bnav-fab-btn"><i class="fas fa-bolt"></i></div>
+            <div class="mine-bnav-fab-label">Squad</div>
         </a>
-        <a href="withdraw.php?user_id=<?php echo htmlspecialchars($user_id); ?>" class="bnav-item">
-            <div class="bnav-icon"><i class="fas fa-wallet"></i></div>
-            <div class="bnav-label">Redeem</div>
+        <a href="withdraw.php?user_id=<?php echo htmlspecialchars($user_id); ?>" class="mine-bnav-item">
+            <i class="fas fa-wallet"></i>
+            <span>Vault</span>
         </a>
-        <a href="profile.php?user_id=<?php echo htmlspecialchars($user_id); ?>" class="bnav-item">
-            <div class="bnav-icon"><i class="fas fa-user"></i></div>
-            <div class="bnav-label">Profile</div>
+        <a href="profile.php?user_id=<?php echo htmlspecialchars($user_id); ?>" class="mine-bnav-item">
+            <i class="fas fa-user-astronaut"></i>
+            <span>Miner</span>
         </a>
     </nav>
 
 </div><!-- /app -->
+
+<script>
+(function() {
+    const el = document.getElementById('liveHashrate');
+    if (!el) return;
+    const base = <?php echo json_encode(round(12.5 + (($today_pts ?? 0) * 1.8), 2)); ?>;
+    setInterval(() => {
+        const jitter = (Math.random() * 0.6 - 0.3);
+        el.textContent = (base + jitter).toFixed(2) + ' H/s';
+    }, 1800);
+})();
+</script>
 
 <!-- NOTICE MODAL -->
 <?php if ($latest_notice): ?>

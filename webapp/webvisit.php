@@ -420,8 +420,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
     </style>
+<link rel="stylesheet" href="assets/mining-theme.css">
 </head>
-<body>
+<body class="mining-theme">
 
 <div class="app-wrapper">
     <div class="top-bar">

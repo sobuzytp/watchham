@@ -410,8 +410,9 @@ if ($result_methods) {
         .status-approved { background: rgba(16, 185, 129, 0.15); color: #10b981; }
         .status-rejected { background: rgba(239, 68, 68, 0.15);  color: #ef4444; }
     </style>
+<link rel="stylesheet" href="assets/mining-theme.css">
 </head>
-<body>
+<body class="mining-theme">
 
 <div class="app-wrapper">
     <!-- Header -->

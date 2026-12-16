@@ -421,8 +421,9 @@ if ($completed_tasks_query) {
 
     </style>
     <script src="assets/auth-client.js"></script>
+<link rel="stylesheet" href="assets/mining-theme.css">
 </head>
-<body>
+<body class="mining-theme">
 
 <div class="app-container">
     <!-- Header -->

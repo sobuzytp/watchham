@@ -255,8 +255,9 @@ if ($stmt) {
         ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 10px; }
 
     </style>
+<link rel="stylesheet" href="assets/mining-theme.css">
 </head>
-<body>
+<body class="mining-theme">
 
 <div class="app-wrapper">
     <div class="header">

@@ -347,8 +347,9 @@ if ($result && $result->num_rows > 0) {
 
     </style>
     <script src="assets/auth-client.js"></script>
+<link rel="stylesheet" href="assets/mining-theme.css">
 </head>
-<body>
+<body class="mining-theme">
 
 <div class="app-wrapper">
     <!-- Header -->
